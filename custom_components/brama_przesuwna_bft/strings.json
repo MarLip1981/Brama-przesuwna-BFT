@@ -20,8 +20,9 @@
           "gate_button_event": "Ostatnie naciśnięcie przycisku bramy (opcjonalnie)",
           "wicket_button_event": "Ostatnie naciśnięcie przycisku furtki (opcjonalnie)",
           "pillar_button_event": "Ostatnie naciśnięcie przycisku słupka (opcjonalnie)",
-          "manual_lock": "Blokada zamknięcia — przekaźnik 3 (opcjonalnie)",
-          "entrance_lighting": "Oświetlenie",
+          "manual_lock": "Blokada zamknięcia — przekaźnik P3 (opcjonalnie)",
+          "pillar_button_lock": "Blokada przycisku słupka (opcjonalnie)",
+          "entrance_lighting": "Oświetlenie wjazdu — przekaźnik P4 (opcjonalnie)",
           "opening_direction": "Kierunek otwierania (patrząc od podwórka)"
         }
       }
@@ -83,8 +84,9 @@
           "gate_button_event": "Ostatnie naciśnięcie przycisku bramy",
           "wicket_button_event": "Ostatnie naciśnięcie przycisku furtki",
           "pillar_button_event": "Ostatnie naciśnięcie przycisku słupka",
-          "manual_lock": "Blokada zamknięcia — przekaźnik 3",
-          "entrance_lighting": "Oświetlenie"
+          "manual_lock": "Blokada zamknięcia — przekaźnik P3",
+          "pillar_button_lock": "Blokada przycisku słupka",
+          "entrance_lighting": "Oświetlenie wjazdu — przekaźnik P4"
         }
       }
     },
