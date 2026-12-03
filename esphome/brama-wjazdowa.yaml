@@ -6,7 +6,7 @@
 # GPIO32 — P1: przekaźnik sterujący bramą
 # GPIO33 — P2: przekaźnik sterujący furtką
 # GPIO25 — P3: blokada zamknięcia
-# GPIO26 — P4: blokada przycisku furtki na słupku (nie przełącza jej przycisk słupkowy)
+# GPIO26 — P4: przekaźnik oświetlenia wjazdu (sterowany niezależnie od blokady słupka)
 # GPIO19 — dodatkowy przekaźnik 5 V: zielony (wolne miganie)
 # GPIO21 — dodatkowy przekaźnik 5 V: czerwony (szybkie miganie)
 # Wyjścia 19/21 ustawiane jako OFF po starcie firmware; dla pewnego OFF
