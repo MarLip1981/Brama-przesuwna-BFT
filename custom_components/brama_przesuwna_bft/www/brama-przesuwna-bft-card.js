@@ -456,7 +456,7 @@ class BramaPrzesuwnaBFTCardEditor extends HTMLElement {
       </style>
       <p class="hint">${this._loading?"Wykrywanie sterownika i encji…":esc(this._deviceName)}</p>
       <div class="field"><button class="detect" ${this._loading?"disabled":""}>Wykryj sterownik ponownie</button></div>
-      ${Object.entries(ROLES).filter(([role]) => !["gate_button_event","wicket_button_event"].includes(role)).map(([role,meta])=>`
+      ${Object.entries(ROLES).filter(([role]) => !["gate_button_event","wicket_button_event","pillar_button_event"].includes(role)).map(([role,meta])=>`
         <div class="field"><label>${meta.label}</label><select data-role="${role}">
           <option value="">— wybierz encję —</option>${options(role)}
         </select></div>`).join("")}
