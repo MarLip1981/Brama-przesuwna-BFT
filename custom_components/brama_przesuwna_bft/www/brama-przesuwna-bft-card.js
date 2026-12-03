@@ -220,7 +220,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       ? mode?.attributes?.entrance_lighting_enabled === true : lightingSetting === "on") && Boolean(entranceLightingId);
     const auxiliaryMode = pedestrianEnabled ? "pedestrian" : "none";
     const pillarLockAvailable = Boolean(pillarLockId);
-    const lightingAvailable = Boolean(entranceLightingId);
+    const lightingAvailable = lightingEnabled;
     const actionConfigKey = auxiliaryMode;
     // Labels and actions follow the original YAML card state machine.
     const mainLabel = moving ? "Brama - Stop" : open ? "Brama - Zamknij" :
@@ -259,8 +259,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       actions.style.gridTemplateColumns = auxiliaryMode === "none" ? "1fr" : "1fr 1fr";
       const mainLabelNode = actions.querySelector(".main span");
       if (mainLabelNode) mainLabelNode.textContent = mainLabel;
-      const auxiliaryLabelNode = actions.querySelector(".pedestrian span, .lighting span");
-      if (auxiliaryLabelNode) auxiliaryLabelNode.textContent = pedestrianEnabled ? pedestrianLabel : `Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}`;
+      const pedestrianLabelNode = actions.querySelector(".pedestrian span");
+      if (pedestrianLabelNode) pedestrianLabelNode.textContent = pedestrianLabel;
       const pillarDot = this.shadowRoot.querySelector(".pillar-lock-dot");
       if (pillarDot) {
         pillarDot.setAttribute("fill", pillarLockState === "on" ? "#ed4545" : pillarLockState === "off" ? "#42c878" : "#89939a");
