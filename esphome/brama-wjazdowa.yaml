@@ -659,12 +659,12 @@ binary_sensor:
                 id: komenda
                 furtka: true
             - text_sensor.template.publish:
-                id: ostatnie_nacisniecie_furtki
-                state: "Przycisk słupkowy — impuls furtki"
+                id: ostatnie_nacisniecie_slupka
+                state: "Krótkie naciśnięcie — impuls furtki"
           else:
             - text_sensor.template.publish:
-                id: ostatnie_nacisniecie_furtki
-                state: "Przycisk słupkowy — zablokowany"
+                id: ostatnie_nacisniecie_slupka
+                state: "Krótkie naciśnięcie — zablokowany"
 
   # ----------------------------------------------------------
   # SCA — GPIO22
@@ -1002,10 +1002,16 @@ text_sensor:
     update_interval: never
 
   # Ostatnie rozpoznane zdarzenie fizycznego przycisku furtki.
-  # Karta Lovelace odczytuje tę encję i pokazuje typ naciśnięcia.
   - platform: template
     name: "Ostatnie naciśnięcie przycisku furtki"
     id: ostatnie_nacisniecie_furtki
+    icon: "mdi:gesture-tap-button"
+    update_interval: never
+
+  # Ostatnie rozpoznane zdarzenie przycisku na słupku.
+  - platform: template
+    name: "Ostatnie naciśnięcie przycisku słupka"
+    id: ostatnie_nacisniecie_slupka
     icon: "mdi:gesture-tap-button"
     update_interval: never
 
