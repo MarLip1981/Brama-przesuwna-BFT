@@ -219,8 +219,6 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         actions.innerHTML = `<button class="main"><ha-icon icon="mdi:gate"></ha-icon><span>${mainLabel}</span></button>${auxiliaryMarkup}`;
         actions.dataset.auxiliaryMode = actionConfigKey;
         this._bindActionButtons(pedestrianEnabled);
-    this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
-    this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleSwitch(this._entity("entrance_lighting")));
       }
       actions.style.gridTemplateColumns = auxiliaryMode === "none" ? "1fr" : "1fr 1fr";
       const mainLabelNode = actions.querySelector(".main span");
@@ -237,7 +235,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       const lightingButton = this.shadowRoot.querySelector(".lighting span");
       if (lightingButton) lightingButton.textContent = `Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}`;
       const lightGlow = this.shadowRoot.querySelector(".entrance-light-emission");
-      if (lightGlow) lightGlow.style.display = lightingEnabled && entranceLightingActive ? "inline" : "none";
+      if (lightGlow) lightGlow.style.display = entranceLightingActive ? "inline" : "none";
       const warning = this.shadowRoot.querySelector(".photocell-warning");
       if (warning) warning.style.display = (photocellDanger || manualLockActive) ? "inline" : "none";
       const manualLabel = this.shadowRoot.querySelector(".manual-lock-label");
@@ -286,7 +284,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
             <g fill="#637983" stroke="#344953" stroke-width="1"><rect x="5" y="47" width="30" height="11" rx="1"/><rect x="5" y="63" width="30" height="11" rx="1"/><rect x="5" y="79" width="30" height="11" rx="1"/><rect x="5" y="95" width="30" height="11" rx="1"/><rect x="298" y="47" width="97" height="11" rx="1"/><rect x="298" y="63" width="97" height="11" rx="1"/><rect x="298" y="79" width="97" height="11" rx="1"/><rect x="298" y="95" width="97" height="11" rx="1"/></g>
             <rect x="34" y="30" width="17" height="100" rx="2" fill="#9aa8ad" stroke="#637983" stroke-width="2"/><path d="M32 30 H53" stroke="#d0d8db" stroke-width="4"/>
             <rect x="279" y="30" width="19" height="100" rx="2" fill="#9aa8ad" stroke="#637983" stroke-width="2"/><path d="M277 30 H300" stroke="#d0d8db" stroke-width="4"/>
-            <g class="entrance-light-emission" style="display:${lightingEnabled && entranceLightingActive ? "inline" : "none"}"><ellipse cx="42.5" cy="38" rx="34" ry="42" fill="url(#pillarLight)"/><ellipse cx="288.5" cy="38" rx="36" ry="43" fill="url(#pillarLight)"/><circle cx="42.5" cy="34" r="3.5" fill="#fff0b1"/><circle cx="288.5" cy="34" r="3.5" fill="#fff0b1"/></g>
+            <g class="entrance-light-emission" style="display:${entranceLightingActive ? "inline" : "none"}"><ellipse cx="42.5" cy="38" rx="34" ry="42" fill="url(#pillarLight)"/><ellipse cx="288.5" cy="38" rx="36" ry="43" fill="url(#pillarLight)"/><circle cx="42.5" cy="34" r="3.5" fill="#fff0b1"/><circle cx="288.5" cy="34" r="3.5" fill="#fff0b1"/></g>
             <path d="M281 30 V22 Q281 10 288.5 10 Q296 10 296 22 V30 Z"
                   fill="#596a70" stroke="#46565e" stroke-width="1.5"/>
             <g class="beacon-emission ${lampBlink ? "beacon-blink" : ""}" style="opacity:${lamp ? "1" : "0"};animation-delay:${lampBlink ? "-" + lampBlinkPhase.toFixed(3) + "s" : "0s"}">
@@ -328,7 +326,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     for (const event of ["pointerup","pointerleave","pointercancel"]) head.addEventListener(event, () => this._headerUp());
     head.addEventListener("click", () => { if (this._holdFired) { this._holdFired = false; return; } this._moreInfo(this._entity("status")); });
     head.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._moreInfo(this._entity("status")); } });
-    this._bindActionButtons(pedestrianEnabled, lightingEnabled);
+    this._bindActionButtons(pedestrianEnabled);
+    this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
+    this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleSwitch(this._entity("entrance_lighting")));
   }
   static getConfigElement() { return document.createElement("brama-przesuwna-bft-card-editor"); }
   static getStubConfig() { return {}; }
