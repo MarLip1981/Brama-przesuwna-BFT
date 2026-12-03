@@ -230,6 +230,15 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         pillarDot.setAttribute("fill", pillarLockState === "on" ? "#ed4545" : pillarLockState === "off" ? "#42c878" : "#89939a");
         pillarDot.setAttribute("aria-label", pillarLockState === "on" ? "Blokada przycisku słupka włączona" : pillarLockState === "off" ? "Blokada przycisku słupka wyłączona" : "Brak danych o blokadzie słupka");
       }
+      const existingControls = this.shadowRoot.querySelector(".controls");
+      if (controlsMarkup) {
+        if (existingControls) existingControls.outerHTML = controlsMarkup;
+        else actions.insertAdjacentHTML("afterend", controlsMarkup);
+        this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
+        this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleSwitch(this._entity("entrance_lighting")));
+      } else if (existingControls) {
+        existingControls.remove();
+      }
       const lockButton = this.shadowRoot.querySelector(".pillar-lock span");
       if (lockButton) lockButton.textContent = `Blokada słupka: ${pillarLockState === "on" ? "WŁ." : pillarLockState === "off" ? "WYŁ." : "BRAK DANYCH"}`;
       const lightingButton = this.shadowRoot.querySelector(".lighting span");
@@ -312,8 +321,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
               <path d="M6 32 H29" stroke="#64717b" stroke-width="1"/>
             </g>
             <g class="photocell-warning" transform="translate(174.5 79)" aria-label="${manualLockActive ? "Ręczna blokada zamknięcia" : "Fotokomórka wykryła przeszkodę"}" style="display:${photocellDanger || manualLockActive ? "inline" : "none"}"><path d="M0 -17 L19 16 H-19 Z" fill="#ffd21f" stroke="#171717" stroke-width="2.2" stroke-linejoin="round"/><path d="M0 -7 V5" stroke="#171717" stroke-width="3.5" stroke-linecap="round"/><circle cx="0" cy="10" r="1.9" fill="#171717"/></g>
-            </g>
             <circle class="pillar-lock-dot" cx="42.5" cy="68" r="5.5" fill="${pillarLockState === "on" ? "#ed4545" : pillarLockState === "off" ? "#42c878" : "#89939a"}" stroke="#17252b" stroke-width="1.5" aria-label="${pillarLockState === "on" ? "Blokada przycisku słupka włączona" : pillarLockState === "off" ? "Blokada przycisku słupka wyłączona" : "Brak danych o blokadzie słupka"}"/>
+            </g>
             <!-- Keep the P3 message in the foreground, centered directly below the warning triangle. -->
             <text class="manual-lock-label" x="174.5" y="111" style="display:${manualLockActive ? "inline" : "none"}">BLOKADA ZAMKNIĘCIA</text>
           </svg>
