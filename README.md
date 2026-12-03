@@ -319,9 +319,9 @@ Sygnał fotokomórki jest odczytywany przez wejście **GPIO23**. Pomiędzy obwod
 
 ## Wersja
 
-Aktualna wersja integracji i karty: **1.15.4**.
+Aktualna wersja integracji i karty: **1.15.5**.
 
-Wersja 1.15.4 zawiera rozdzielone sterowanie blokadą zamknięcia P3, programową blokadą przycisku słupka i oświetleniem P4. Długie przytrzymanie przycisku furtki przełącza wyłącznie blokadę słupka; oświetlenie ma niezależny przełącznik.
+Wersja 1.15.5 poprawia respektowanie ustawienia oświetlenia P4 w konfiguracji karty. Zachowuje rozdzielone sterowanie blokadą zamknięcia P3, programową blokadą przycisku słupka i oświetleniem P4. Długie przytrzymanie przycisku furtki przełącza wyłącznie blokadę słupka; oświetlenie ma niezależny przełącznik.
 
 ## Zgłaszanie problemów
 
