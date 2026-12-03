@@ -22,7 +22,8 @@
           "wicket_button_event": "Ostatnie naciśnięcie przycisku furtki (opcjonalnie)",
           "pillar_button_event": "Ostatnie naciśnięcie przycisku słupka (opcjonalnie)",
           "manual_lock": "Blokada zamknięcia — przekaźnik P3 (opcjonalnie)",
-          "entrance_lighting": "Oświetlenie"
+          "pillar_button_lock": "Blokada przycisku słupka (opcjonalnie)",
+          "entrance_lighting": "Oświetlenie wjazdu — przekaźnik P4 (opcjonalnie)"
         }
       }
     },
@@ -83,7 +84,8 @@
           "wicket_button_event": "Ostatnie naciśnięcie przycisku furtki",
           "pillar_button_event": "Ostatnie naciśnięcie przycisku słupka",
           "manual_lock": "Blokada zamknięcia — przekaźnik P3",
-          "entrance_lighting": "Oświetlenie"
+          "pillar_button_lock": "Blokada przycisku słupka",
+          "entrance_lighting": "Oświetlenie wjazdu — przekaźnik P4"
         }
       }
     }
