@@ -24,9 +24,12 @@ Punktem odniesienia projektu jest napęd **BFT DEIMOS ULTRA BT B 600** oraz ster
 - Szacowanie położenia skrzydła w procentach na podstawie czasu przejazdu.
 - Ręczna kalibracja czasu pełnego zamykania oraz okresowa kalibracja tygodniowa.
 - Możliwość zmiany czasu przejazdu i restartu sterownika z Home Assistant.
-- Obsługa dwóch fizycznych przycisków: krótkie naciśnięcie steruje odpowiednim wejściem BFT, a długie przytrzymanie przełącza przekaźnik P3 lub P4.
-- Rozpoznawanie długiego przytrzymania po 1,5 s; impuls sterujący jest wysyłany dopiero po puszczeniu przycisku, więc długie przytrzymanie nie wywołuje przypadkowego ruchu bramy.
-- Publikowanie ostatniego rozpoznanego rodzaju naciśnięcia obu przycisków do Home Assistant. Sensory zdarzeń przyjmują wartości „Krótkie naciśnięcie” albo „Długie przytrzymanie”; aktualizują się po rozpoznaniu zdarzenia, a nie w trakcie trzymania przycisku.
+- Obsługa trzech fizycznych przycisków: ściennego przycisku bramy (GPIO18), ściennego przycisku furtki (GPIO17) i przycisku furtki na słupku (GPIO16).
+- Krótkie naciśnięcie przycisku bramy uruchamia P1, a przycisku furtki — P2. Długie przytrzymanie bramy przez 1,5 s przełącza blokadę zamknięcia P3; długie przytrzymanie przycisku furtki przełącza programową blokadę przycisku na słupku.
+- Programowa blokada słupka jest niezależnym przełącznikiem logicznym — nie steruje przekaźnikiem. Gdy jest aktywna, przycisk na słupku nie uruchamia furtki i sygnalizuje blokadę czerwonym światłem; po odblokowaniu przycisk działa normalnie.
+- P4 jest niezależnym przekaźnikiem oświetlenia wjazdu, sterowanym z Home Assistant. Nie jest już przypisany do długiego przytrzymania przycisku furtki.
+- Próg długiego przytrzymania wynosi 1,5 s. Krótkie naciśnięcie wywołuje impuls P1/P2 dopiero po puszczeniu; długie przytrzymanie przełącza przypisaną funkcję i nie wywołuje impulsu ruchu.
+- Publikowanie ostatniego rozpoznanego rodzaju naciśnięcia przycisków bramy, furtki i słupka do Home Assistant.
 - Odczyt siły sygnału Wi-Fi.
 
 ### Integracja Home Assistant
@@ -48,8 +51,10 @@ Punktem odniesienia projektu jest napęd **BFT DEIMOS ULTRA BT B 600** oraz ster
 - Kierunek ruchu i orientacja animacji zgodne z ustawieniem integracji.
 - Lampka z trzema trybami efektu: automatyczny, zawsze migający lub bez migania.
 - Żółty znak ostrzegawczy na rysunku, widoczny wyłącznie wtedy, gdy fotokomórka zgłasza przeszkodę.
-- Ręczna blokada zamknięcia obsługiwana przez przekaźnik 3 ESPHome: przytrzymanie głównego przycisku karty przez 0,75 s przełącza blokadę. Aktywna blokada pokazuje trójkąt ostrzegawczy na grafice bramy oraz czerwony, pulsujący napis „RĘCZNA BLOKADA ZAMKNIĘCIA” pod grafiką. Krótkie kliknięcia nadal realizują standardową sekwencję sterowania centrali BFT.
-- Panel diagnostyczny pokazujący ostatnie rozpoznane naciśnięcie fizycznego przycisku bramy i furtki (krótkie lub długie), o ile firmware udostępnia odpowiednie sensory.
+- Ręczna blokada zamknięcia P3: przytrzymanie głównego przycisku karty przez 1,5 s przełącza blokadę. Aktywna blokada pokazuje trójkąt ostrzegawczy na grafice i czerwony komunikat. Krótkie kliknięcie nadal steruje bramą.
+- Przytrzymanie przycisku furtki na karcie przez 1,5 s przełącza programową blokadę przycisku na słupku; krótkie kliknięcie nadal uruchamia funkcję furtki.
+- Osobne przyciski karty sterują programową blokadą słupka i oświetleniem wjazdu P4.
+- Panel diagnostyczny pokazuje ostatnie rozpoznane naciśnięcia fizycznych przycisków bramy, furtki i słupka, jeśli firmware udostępnia odpowiednie sensory.
 - Automatyczne wykrywanie sterownika i encji w edytorze karty, z możliwością ręcznej korekty.
 - Możliwość nadpisania trybu lampki tylko dla konkretnej karty.
 
@@ -197,8 +202,10 @@ Karta łączy panel sterowania z animowaną wizualizacją mechaniki bramy. Ruch 
 - Krótkie kliknięcie nagłówka otwiera szczegóły encji stanu bramy.
 - Przytrzymanie nagłówka otwiera szczegóły encji pozycji.
 - Krótkie kliknięcie głównego przycisku steruje bramą; opis przycisku zmienia się zależnie od stanu.
-- Przytrzymanie głównego przycisku przez 0,75 s przełącza ręczną blokadę zamknięcia (przekaźnik 3). Funkcja wymaga przypisanej encji przełącznika; karta wykrywa ją po nazwie „Blokada zamknięcia” lub pozwala wybrać ręcznie w edytorze.
-- Aktywna blokada wyświetla trójkąt ostrzegawczy na grafice i czerwony pulsujący napis pod grafiką. Jest to osobny stan od rzeczywistej przeszkody fotokomórki. Krótkie naciśnięcia głównego przycisku nie zmieniają działania standardowej sekwencji BFT; wyłącznie przytrzymanie przez 0,75 s przełącza przekaźnik 3.
+- Przytrzymanie głównego przycisku przez 1,5 s przełącza ręczną blokadę zamknięcia P3. Krótkie kliknięcie nadal wysyła standardowe polecenie bramy.
+- Przytrzymanie przycisku furtki przez 1,5 s przełącza programową blokadę przycisku na słupku. Krótkie kliknięcie nadal steruje wejściem P2; długie przytrzymanie nie uruchamia furtki ani oświetlenia.
+- Osobny przycisk na karcie przełącza oświetlenie wjazdu P4. P4 nie jest powiązany z blokadą słupka.
+- Aktywna blokada zamknięcia P3 wyświetla trójkąt ostrzegawczy i czerwony komunikat. Jest to osobny stan od rzeczywistej przeszkody fotokomórki.
 - Przycisk furtki pojawia się tylko wtedy, gdy tryb furtki jest włączony i przypisana jest odpowiednia encja.
 - Gdy fotokomórka wykryje przeszkodę (stan encji `on`), na środku rysunku między słupkami pojawia się żółty trójkąt z wykrzyknikiem. Po ustąpieniu przeszkody znak znika.
 
@@ -223,15 +230,21 @@ Firmware udostępnia między innymi:
 | Sygnał Wi-Fi | Sygnał WiFi bramy | `sensor` |
 | Ostatnie naciśnięcie przycisku bramy | Ostatnie naciśnięcie przycisku bramy | `sensor` |
 | Ostatnie naciśnięcie przycisku furtki | Ostatnie naciśnięcie przycisku furtki | `text_sensor` → `sensor` w HA |
+| Ostatnie naciśnięcie przycisku słupka | Ostatnie naciśnięcie przycisku słupka | `text_sensor` → `sensor` w HA |
+| Blokada zamknięcia P3 | Blokada zamknięcia | `switch` |
+| Programowa blokada przycisku słupka | Blokada przycisku furtki na słupku | `switch` (template) |
+| Oświetlenie wjazdu P4 | Oświetlenie wjazdu | `switch` |
 
 Sensory zdarzeń fizycznych przycisków:
 - `sensor.brama_wjazdowa_ostatnie_nacisniecie_przycisku_bramy` — ostatnie zdarzenie przycisku bramy.
 - `sensor.brama_wjazdowa_ostatnie_nacisniecie_przycisku_furtki` — ostatnie zdarzenie przycisku furtki.
-- Wartość **„Krótkie naciśnięcie”** oznacza, że po puszczeniu przycisku firmware wykonał standardowy impuls odpowiednio P1 (brama) lub P2 (furtka).
-- Wartość **„Długie przytrzymanie”** oznacza przytrzymanie przez co najmniej 1,5 s i przełączenie odpowiednio P3 (blokada zamknięcia) lub P4 (oświetlenie). Długie przytrzymanie nie powinno wywołać impulsu P1/P2.
-- Sensor przechowuje ostatnio rozpoznane zdarzenie — nie jest licznikiem naciśnięć ani bieżącym stanem przycisku.
+- `sensor.brama_wjazdowa_ostatnie_nacisniecie_slupka` — ostatnie zdarzenie przycisku na słupku (dokładny identyfikator może zależeć od wcześniejszych zmian nazw encji).
+- „Krótkie naciśnięcie” przycisku bramy oznacza impuls P1; krótkie naciśnięcie przycisku furtki oznacza impuls P2.
+- „Długie przytrzymanie” przycisku bramy oznacza przełączenie P3 — blokady zamknięcia. Długie przytrzymanie przycisku furtki oznacza przełączenie programowej blokady przycisku słupka.
+- P4 — oświetlenie wjazdu — jest niezależnym przełącznikiem sterowanym z Home Assistant. Nie przełącza go długie przytrzymanie żadnego z dwóch przycisków ściennych.
+- Sensor zdarzenia przechowuje ostatnio rozpoznane naciśnięcie; nie jest licznikiem ani bieżącym stanem przycisku.
 
-**Uwaga dotycząca wersji:** obsługa tych zdarzeń i wejść fizycznych jest przygotowana w firmware 1.1.1. Plik `esphome/brama-wjazdowa.yaml` w gałęzi `main` nadal ma wersję 1.0.0; aktualizacja firmware do repozytorium nastąpi dopiero po walidacji i potwierdzeniu działania na sterowniku.
+**Wersja firmware:** plik `esphome/brama-wjazdowa.yaml` publikuje identyfikator projektu `MarLip1981.BramaPrzesuwnaBFT` w wersji `1.5`.
 
 Home Assistant może nadać encjom inne identyfikatory, jeśli wcześniej zmieniono ich nazwy. W takim przypadku korzystaj z encji widocznych w swoim systemie i popraw przypisania w edytorze karty.
 
@@ -267,7 +280,8 @@ Przekaźniki 1 i 2 działają jako styki bezpotencjałowe. Firmware generuje imp
 | Funkcja | GPIO ESP32 | Działanie |
 |---|---:|---|
 | Przycisk bramy | GPIO18 | Krótko: impuls P1; długo (1,5 s): przełączenie P3 — blokada zamknięcia |
-| Przycisk furtki | GPIO17 | Krótko: impuls P2; długo (1,5 s): przełączenie P4 — oświetlenie |
+| Przycisk furtki | GPIO17 | Krótko: impuls P2; długo (1,5 s): przełączenie programowej blokady przycisku słupka |
+| Przycisk furtki na słupku | GPIO16 | Krótko: impuls P2, jeśli blokada słupka jest wyłączona; przy aktywnej blokadzie brak impulsu |
 
 Wejścia przycisków są przeznaczone do pracy jako styki zwierające GPIO do GND z podciąganiem `INPUT_PULLUP`. Nie doprowadzaj do nich napięcia z centrali BFT. GPIO17 i GPIO18 są przypisaniami projektowymi, które należy potwierdzić na konkretnej wersji płytki ESP32 Relay X4 przed lutowaniem przewodów. Przycisk furtki zachowuje równoległe, bezpośrednie połączenie z centralą BFT jako niezależną drogę awaryjną; piloty również pozostają podłączone bezpośrednio do centrali.
 
@@ -305,9 +319,9 @@ Sygnał fotokomórki jest odczytywany przez wejście **GPIO23**. Pomiędzy obwod
 
 ## Wersja
 
-Aktualna wersja integracji i karty: **1.14.5**.
+Aktualna wersja integracji i karty: **1.15.4**.
 
-Wersja 1.14.3 dodaje opcjonalne wykorzystanie przekaźnika P4 do oświetlenia wjazdu. Funkcję włącza się w ustawieniach integracji; karta pokazuje oświetlenie na słupkach i odpowiedni przycisk zależnie od tego, czy użytkownik korzysta z furtki.
+Wersja 1.15.4 zawiera rozdzielone sterowanie blokadą zamknięcia P3, programową blokadą przycisku słupka i oświetleniem P4. Długie przytrzymanie przycisku furtki przełącza wyłącznie blokadę słupka; oświetlenie ma niezależny przełącznik.
 
 ## Zgłaszanie problemów
 
