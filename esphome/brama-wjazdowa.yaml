@@ -26,7 +26,7 @@
 # OBSŁUGA PRZYCISKÓW:
 # Krótkie naciśnięcie — impuls na odpowiedni przekaźnik.
 # Długie naciśnięcie bramy — przełączenie P3.
-# Długie naciśnięcie przycisku ściennego furtki — przełączenie blokady P4.
+# Długie naciśnięcie przycisku ściennego furtki — przełączenie logicznej blokady przycisku słupkowego.
 # Krótki impuls jest wysyłany dopiero po puszczeniu przycisku.
 #
 # Podświetlenie słupka: zielony wolno przez 3 s przy odblokowaniu, czerwony
@@ -276,12 +276,19 @@ switch:
     pin: 25
     restore_mode: ALWAYS_OFF
 
-  # P4 — blokada przycisku słupkowego. Jej zmiana daje wspólne potwierdzenie
-  # kolorami niezależnie od tego, czy zmieniono ją fizycznie, czy z HA.
+  # P4 — fizyczne oświetlenie wjazdu, sterowane z Home Assistant.
   - platform: gpio
-    id: switch_gpio_4
-    name: "Blokada przycisku furtki na słupku"
+    id: switch_oswietlenie_wjazdu
+    name: "Oświetlenie wjazdu"
     pin: 26
+    restore_mode: ALWAYS_OFF
+
+  # Blokada przycisku słupkowego jest stanem logicznym — nie steruje przekaźnikiem.
+  # Jej zmiana zachowuje dotychczasowe potwierdzenie kolorami słupka.
+  - platform: template
+    id: switch_blokada_slupka
+    name: "Blokada przycisku furtki na słupku"
+    optimistic: true
     restore_mode: ALWAYS_OFF
     on_turn_on:
       - script.stop: migaj_zielonym
@@ -343,7 +350,7 @@ script:
   # ----------------------------------------------------------
   # Długie przytrzymanie przycisku furtki.
   #
-  # Po osiągnięciu progu 1,5 s przełącza P4.
+  # Po osiągnięciu progu 1,5 s przełącza logiczną blokadę przycisku słupkowego.
   # Nie wysyła impulsu do centrali BFT.
   # Publikuje zdarzenie dla karty Lovelace.
   # ----------------------------------------------------------
@@ -359,13 +366,13 @@ script:
           then:
             - lambda: |-
                 id(przycisk_furtki_dlugie) = true;
-            - switch.toggle: switch_gpio_4
+            - switch.toggle: switch_blokada_slupka
             - text_sensor.template.publish:
                 id: ostatnie_nacisniecie_furtki
                 state: "Długie przytrzymanie"
             - lambda: |-
                 ESP_LOGI("przyciski",
-                  "Długie przytrzymanie przycisku furtki -> przełączenie P4");
+                  "Długie przytrzymanie przycisku furtki -> przełączenie blokady słupka");
 
   - id: migaj_zielonym
     mode: restart
@@ -579,7 +586,7 @@ binary_sensor:
   # Długie naciśnięcie:
   #   po 1,5 s przełącza P4.
   #
-  # P4 może pozostać niepodłączony.
+  # P4 jest oświetleniem wjazdu; blokada przycisku słupkowego nie używa przekaźnika.
   # ----------------------------------------------------------
   - platform: gpio
     id: przycisk_furtki
@@ -616,7 +623,7 @@ binary_sensor:
             // Zabezpieczenie na wypadek zwolnienia przycisku
             // dokładnie w chwili osiągnięcia progu.
             id(przycisk_furtki_dlugie) = true;
-            id(switch_gpio_4).toggle();
+            id(switch_blokada_slupka).toggle();
             id(ostatnie_nacisniecie_furtki).publish_state(
               "Długie przytrzymanie");
             ESP_LOGI("przyciski",
@@ -624,7 +631,7 @@ binary_sensor:
           }
 
   # Osobny przycisk słupkowy tylko wykonuje polecenie furtki przy odblokowanym
-  # P4; w stanie blokady sygnalizuje czerwonym i nigdy nie zmienia P4.
+  # blokady; w stanie blokady sygnalizuje czerwonym i nie wysyła impulsu.
   - platform: gpio
     id: przycisk_furtki_slupka
     name: "Przycisk furtki na słupku"
@@ -638,7 +645,7 @@ binary_sensor:
     on_press:
       - if:
           condition:
-            switch.is_on: switch_gpio_4
+            switch.is_on: switch_blokada_slupka
           then:
             - script.execute: migaj_czerwonym
           else:
@@ -646,7 +653,7 @@ binary_sensor:
     on_release:
       - if:
           condition:
-            switch.is_off: switch_gpio_4
+            switch.is_off: switch_blokada_slupka
           then:
             - script.execute:
                 id: komenda
