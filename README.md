@@ -54,6 +54,7 @@ Punktem odniesienia projektu jest napęd **BFT DEIMOS ULTRA BT B 600** oraz ster
 - Ręczna blokada zamknięcia P3: przytrzymanie głównego przycisku karty przez 1,5 s przełącza blokadę. Aktywna blokada pokazuje trójkąt ostrzegawczy na grafice i czerwony komunikat. Krótkie kliknięcie nadal steruje bramą.
 - Przytrzymanie przycisku furtki na karcie przez 1,5 s przełącza programową blokadę przycisku na słupku; krótkie kliknięcie nadal uruchamia funkcję furtki.
 - Osobne przyciski karty sterują programową blokadą słupka i oświetleniem wjazdu P4.
+- Przycisk P4 jest widoczny tylko wtedy, gdy obsługa oświetlenia jest włączona w ustawieniach integracji lub jawnie włączona w konfiguracji konkretnej karty.
 - Panel diagnostyczny pokazuje ostatnie rozpoznane naciśnięcia fizycznych przycisków bramy, furtki i słupka, jeśli firmware udostępnia odpowiednie sensory.
 - Automatyczne wykrywanie sterownika i encji w edytorze karty, z możliwością ręcznej korekty.
 - Możliwość nadpisania trybu lampki tylko dla konkretnej karty.
