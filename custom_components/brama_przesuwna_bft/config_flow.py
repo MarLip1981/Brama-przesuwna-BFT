@@ -28,6 +28,7 @@ ROLE_DOMAINS = {
     "pedestrian_button": ["button"],
     "gate_button_event": ["sensor"],
     "wicket_button_event": ["sensor"],
+    "pillar_button_event": ["sensor"],
     "manual_lock": ["switch"],
     "entrance_lighting": ["switch"],
 }
@@ -38,6 +39,7 @@ ROLE_LABELS = {
     "pedestrian_button": "Sterowanie furtką",
     "gate_button_event": "Ostatnie naciśnięcie przycisku bramy",
     "wicket_button_event": "Ostatnie naciśnięcie przycisku furtki",
+    "pillar_button_event": "Ostatnie naciśnięcie przycisku słupka",
     "manual_lock": "Blokada zamknięcia — przekaźnik 3",
     "entrance_lighting": "Oświetlenie",
 }
