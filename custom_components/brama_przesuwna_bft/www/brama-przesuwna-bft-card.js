@@ -10,6 +10,7 @@ const ROLES = {
   manual_lock: { label: "Blokada zamknięcia — przekaźnik 3", domains: ["switch"], test: /blokada zamkniecia|relay 3|rele 3|przekaznik 3/i },
   gate_button_event: { label: "Ostatnie naciśnięcie przycisku bramy", domains: ["sensor"], test: /ostatnie nacisniecie przycisku bramy|zdarzenie przycisku bramy/i },
   wicket_button_event: { label: "Ostatnie naciśnięcie przycisku furtki", domains: ["sensor"], test: /ostatnie nacisniecie przycisku furtki|zdarzenie przycisku furtki/i },
+  pillar_button_event: { label: "Ostatnie naciśnięcie przycisku słupka", domains: ["sensor"], test: /ostatnie nacisniecie przycisku slupka|zdarzenie przycisku slupka/i },
   entrance_lighting: { label: "Oświetlenie wjazdu — przekaźnik 4", domains: ["switch"], test: /oswietlenie|przekaznik 4|relay 4|rele 4/i },
 };
 const MODE_ENTITY = "binary_sensor.brama_przesuwna_bft_tryb_furtki";
@@ -49,7 +50,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   get hass() { return this._hass; }
   getCardSize() { return 3; }
   _entity(role) {
-    const legacyKey = ({status:"status_entity",position:"position_entity",main_button:"main_button",pedestrian_button:"pedestrian_button",photocell:"photocell_entity",manual_lock:"manual_lock_entity",entrance_lighting:"entrance_lighting_entity",gate_button_event:"gate_button_event_entity",wicket_button_event:"wicket_button_event_entity"})[role];
+    const legacyKey = ({status:"status_entity",position:"position_entity",main_button:"main_button",pedestrian_button:"pedestrian_button",photocell:"photocell_entity",manual_lock:"manual_lock_entity",entrance_lighting:"entrance_lighting_entity",gate_button_event:"gate_button_event_entity",wicket_button_event:"wicket_button_event_entity",pillar_button_event:"pillar_button_event_entity"})[role];
     return this._config?.radio?.[role] || this._config?.[legacyKey] ||
       this._hass?.states?.[MODE_ENTITY]?.attributes?.entities?.[role] ||
       (role === "photocell" ? Object.keys(this._hass?.states || {}).find(id =>
@@ -64,7 +65,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
          return id.startsWith("switch.") && /oswietlenie|relay 4|rele 4|przekaznik 4/i.test(
            normalize([id, state?.attributes?.friendly_name].join(" ")));
        }) :
-       role === "gate_button_event" || role === "wicket_button_event" ?
+       role === "gate_button_event" || role === "wicket_button_event" || role === "pillar_button_event" ?
          Object.keys(this._hass?.states || {}).find(id => {
            const state = this._hass.states[id];
            return id.startsWith("sensor.") && ROLES[role].test.test(
