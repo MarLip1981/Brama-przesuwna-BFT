@@ -39,6 +39,7 @@ async def async_setup_entry(
             "entrance_lighting",
             "gate_button_event",
             "wicket_button_event",
+            "pillar_button_event",
         )
         if (entity_id := entities.get(role))
     ]
@@ -143,6 +144,8 @@ class JarvisGateSensor(SensorEntity):
             "gate_button_event_state": _state("gate_button_event"),
             "wicket_button_event_entity": entities.get("wicket_button_event") or "",
             "wicket_button_event_state": _state("wicket_button_event"),
+            "pillar_button_event_entity": entities.get("pillar_button_event") or "",
+            "pillar_button_event_state": _state("pillar_button_event"),
             "gate_status": status.state if status else "unknown",
             "gate_position": gate_position,
         }
