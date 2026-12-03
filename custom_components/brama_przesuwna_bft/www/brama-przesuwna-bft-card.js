@@ -97,7 +97,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._mainHoldTimer = setTimeout(() => {
       this._mainHoldFired = true;
       this._toggleSwitch(lockEntity);
-    }, 750);
+    }, 1500);
   }
   _mainUp(event) {
     clearTimeout(this._mainHoldTimer);
@@ -122,7 +122,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._auxHoldTimer = setTimeout(() => {
       this._auxHoldFired = true;
       this._toggleSwitch(lockEntity);
-    }, 750);
+    }, 1500);
   }
   _auxUp(event) {
     clearTimeout(this._auxHoldTimer);
