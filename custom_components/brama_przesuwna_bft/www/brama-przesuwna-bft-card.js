@@ -109,6 +109,31 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       } catch (_) {}
     }
   }
+  // Long-pressing the HA wicket button toggles the software pillar-button lock,
+  // matching the long-press action of the physical wall wicket button (GPIO17).
+  _auxDown(event) {
+    this._auxHoldFired = false;
+    clearTimeout(this._auxHoldTimer);
+    const lockEntity = this._entity("pillar_button_lock");
+    if (!lockEntity) return;
+    if (event?.currentTarget && event.pointerId !== undefined) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
+    }
+    this._auxHoldTimer = setTimeout(() => {
+      this._auxHoldFired = true;
+      this._toggleSwitch(lockEntity);
+    }, 750);
+  }
+  _auxUp(event) {
+    clearTimeout(this._auxHoldTimer);
+    if (event?.currentTarget && event.pointerId !== undefined) {
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch (_) {}
+    }
+  }
   _bindActionButtons(pedestrianEnabled) {
     const main = this.shadowRoot.querySelector(".main");
     if (main) {
@@ -121,9 +146,20 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     }
     if (pedestrianEnabled) {
       const button = this.shadowRoot.querySelector(".pedestrian");
-      if (button) button.addEventListener("click", () => {
-        this._press(/otwarta/i.test(this._state(this._entity("status")) || "") ? this._entity("main_button") : this._entity("pedestrian_button"));
-      });
+      if (button) {
+        // Keep the normal short press for P2; a hold switches only the
+        // software pillar lock and must never operate P4.
+        if (this._entity("pillar_button_lock")) {
+          button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
+          for (const event of ["pointerup","pointercancel","pointerleave"]) {
+            button.addEventListener(event, e => this._auxUp(e));
+          }
+        }
+        button.addEventListener("click", e => {
+          if (this._auxHoldFired) { this._auxHoldFired = false; e.preventDefault(); return; }
+          this._press(/otwarta/i.test(this._state(this._entity("status")) || "") ? this._entity("main_button") : this._entity("pedestrian_button"));
+        });
+      }
     }
   }
   _moreInfo(id) {
