@@ -32,9 +32,9 @@
 # Podświetlenie słupka: zielony wolno przez 3 s przy odblokowaniu, czerwony
 # szybko przez 3 s przy blokadzie. Pomarańczowy jest podłączony równolegle
 # do sygnału lampy/ruchu bramy i nie jest sterowany przez ESP.
-# Zmiana blokady P4 długim przytrzymaniem przycisku ściennego furtki albo
-# przełącznikiem w Home Assistant: blokada = 3 czerwone mignięcia;
-# odblokowanie = 3 wolne zielone mignięcia.
+# Zmiana logicznej blokady przycisku słupkowego długim przytrzymaniem
+# przycisku ściennego furtki albo przełącznikiem w Home Assistant:
+# blokada = 3 czerwone mignięcia; odblokowanie = 3 wolne zielone mignięcia.
 #
 # DWA DODATKOWE SENSORY:
 # Przechowują ostatnie rozpoznane zdarzenie przycisku,
@@ -584,7 +584,7 @@ binary_sensor:
   #   po puszczeniu wysyła impuls P2.
   #
   # Długie naciśnięcie:
-  #   po 1,5 s przełącza P4.
+  #   po 1,5 s przełącza logiczną blokadę przycisku słupkowego.
   #
   # P4 jest oświetleniem wjazdu; blokada przycisku słupkowego nie używa przekaźnika.
   # ----------------------------------------------------------
@@ -627,7 +627,7 @@ binary_sensor:
             id(ostatnie_nacisniecie_furtki).publish_state(
               "Długie przytrzymanie");
             ESP_LOGI("przyciski",
-              "Długie naciśnięcie przycisku furtki -> P4");
+              "Długie naciśnięcie przycisku furtki -> blokada słupka");
           }
 
   # Osobny przycisk słupkowy tylko wykonuje polecenie furtki przy odblokowanym
