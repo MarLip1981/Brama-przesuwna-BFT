@@ -7,7 +7,8 @@ const ROLES = {
   main_button: { label: "Sterowanie bramą", domains: ["button"], test: /otworz zamknij brame|otworz zamknij|sterowanie brama|gate/i },
   pedestrian_button: { label: "Sterowanie furtką", domains: ["button"], test: /otworz jako furtke|furtk|pedestrian/i },
   photocell: { label: "Fotokomórka — wykrywanie przeszkody", domains: ["binary_sensor"], test: /fotokomorka.*przeszkoda|fotokomorka|photocell/i },
-  manual_lock: { label: "Blokada zamknięcia — przekaźnik 3", domains: ["switch"], test: /blokada zamkniecia|relay 3|rele 3|przekaznik 3/i },
+  manual_lock: { label: "Blokada zamknięcia — przekaźnik P3", domains: ["switch"], test: /blokada zamkniecia|relay 3|rele 3|przekaznik 3/i },
+  pillar_button_lock: { label: "Blokada przycisku słupka", domains: ["switch"], test: /blokada przycisku furtki na slupku|blokada przycisku slupka/i },
   gate_button_event: { label: "Ostatnie naciśnięcie przycisku bramy", domains: ["sensor"], test: /ostatnie nacisniecie przycisku bramy|zdarzenie przycisku bramy/i },
   wicket_button_event: { label: "Ostatnie naciśnięcie przycisku furtki", domains: ["sensor"], test: /ostatnie nacisniecie przycisku furtki|zdarzenie przycisku furtki/i },
   pillar_button_event: { label: "Ostatnie naciśnięcie przycisku słupka", domains: ["sensor"], test: /ostatnie nacisniecie przycisku slupka|zdarzenie przycisku slupka/i },
@@ -50,7 +51,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   get hass() { return this._hass; }
   getCardSize() { return 3; }
   _entity(role) {
-    const legacyKey = ({status:"status_entity",position:"position_entity",main_button:"main_button",pedestrian_button:"pedestrian_button",photocell:"photocell_entity",manual_lock:"manual_lock_entity",entrance_lighting:"entrance_lighting_entity",gate_button_event:"gate_button_event_entity",wicket_button_event:"wicket_button_event_entity",pillar_button_event:"pillar_button_event_entity"})[role];
+    const legacyKey = ({status:"status_entity",position:"position_entity",main_button:"main_button",pedestrian_button:"pedestrian_button",photocell:"photocell_entity",manual_lock:"manual_lock_entity",pillar_button_lock:"pillar_button_lock_entity",entrance_lighting:"entrance_lighting_entity",gate_button_event:"gate_button_event_entity",wicket_button_event:"wicket_button_event_entity",pillar_button_event:"pillar_button_event_entity"})[role];
     return this._config?.radio?.[role] || this._config?.[legacyKey] ||
       this._hass?.states?.[MODE_ENTITY]?.attributes?.entities?.[role] ||
       (role === "photocell" ? Object.keys(this._hass?.states || {}).find(id =>
@@ -58,6 +59,11 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
        role === "manual_lock" ? Object.keys(this._hass?.states || {}).find(id => {
          const state = this._hass.states[id];
          return id.startsWith("switch.") && /blokada zamkniecia|relay 3|rele 3|przekaznik 3/i.test(
+           normalize([id, state?.attributes?.friendly_name].join(" ")));
+       }) :
+       role === "pillar_button_lock" ? Object.keys(this._hass?.states || {}).find(id => {
+         const state = this._hass.states[id];
+         return id.startsWith("switch.") && /blokada przycisku furtki na slupku|blokada przycisku slupka/i.test(
            normalize([id, state?.attributes?.friendly_name].join(" ")));
        }) :
        role === "entrance_lighting" ? Object.keys(this._hass?.states || {}).find(id => {
@@ -103,29 +109,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       } catch (_) {}
     }
   }
-  // Long-pressing the wicket button toggles P4 only when lighting mode is enabled.
-  _auxDown(event) {
-    this._auxHoldFired = false;
-    clearTimeout(this._auxHoldTimer);
-    const lightEntity = this._entity("entrance_lighting");
-    if (!lightEntity) return;
-    if (event?.currentTarget && event.pointerId !== undefined) {
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
-    }
-    this._auxHoldTimer = setTimeout(() => {
-      this._auxHoldFired = true;
-      this._toggleSwitch(lightEntity);
-    }, 750);
-  }
-  _auxUp(event) {
-    clearTimeout(this._auxHoldTimer);
-    if (event?.currentTarget && event.pointerId !== undefined) {
-      try {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-      } catch (_) {}
-    }
-  }
-  _bindActionButtons(pedestrianEnabled, lightingEnabled) {
+  _bindActionButtons(pedestrianEnabled) {
     const main = this.shadowRoot.querySelector(".main");
     if (main) {
       main.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._mainDown(e); });
@@ -137,18 +121,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     }
     if (pedestrianEnabled) {
       const button = this.shadowRoot.querySelector(".pedestrian");
-      if (button) {
-        if (lightingEnabled) {
-          button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
-          for (const event of ["pointerup","pointercancel"]) button.addEventListener(event, e => this._auxUp(e));
-        }
-        button.addEventListener("click", e => {
-          if (this._auxHoldFired) { this._auxHoldFired = false; e.preventDefault(); return; }
-          this._press(/otwarta/i.test(this._state(this._entity("status")) || "") ? this._entity("main_button") : this._entity("pedestrian_button"));
-        });
-      }
-    } else if (lightingEnabled) {
-      this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleSwitch(this._entity("entrance_lighting")));
+      if (button) button.addEventListener("click", () => {
+        this._press(/otwarta/i.test(this._state(this._entity("status")) || "") ? this._entity("main_button") : this._entity("pedestrian_button"));
+      });
     }
   }
   _moreInfo(id) {
@@ -176,6 +151,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const manualLockActive = this._state(manualLockId) === "on";
     const entranceLightingId = this._entity("entrance_lighting");
     const entranceLightingActive = this._state(entranceLightingId) === "on";
+    const pillarLockId = this._entity("pillar_button_lock");
+    const pillarLockState = this._state(pillarLockId);
+    const pillarLockActive = pillarLockState === "on";
     const gateButtonEvent = this._state(this._entity("gate_button_event"));
     const wicketButtonEvent = this._state(this._entity("wicket_button_event"));
     const eventLabel = value => {
@@ -204,16 +182,18 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const lightingSetting = this._config.entrance_lighting || "integration";
     const lightingEnabled = (lightingSetting === "integration"
       ? mode?.attributes?.entrance_lighting_enabled === true : lightingSetting === "on") && Boolean(entranceLightingId);
-    const auxiliaryMode = pedestrianEnabled ? "pedestrian" : lightingEnabled ? "lighting" : "none";
-    // Rebind the wicket long-press handler when P4 lighting is enabled or disabled.
-    const actionConfigKey = auxiliaryMode + ":" + (lightingEnabled ? "light" : "no-light");
+    const auxiliaryMode = pedestrianEnabled ? "pedestrian" : "none";
+    const pillarLockAvailable = Boolean(pillarLockId);
+    const lightingAvailable = Boolean(entranceLightingId);
+    const actionConfigKey = auxiliaryMode;
     // Labels and actions follow the original YAML card state machine.
     const mainLabel = moving ? "Brama - Stop" : open ? "Brama - Zamknij" :
       closed ? "Brama - Otwórz" : "Brama - Steruj";
     const pedestrianLabel = open ? "Furtka - Zamknij" : "Furtka - Otwórz";
     const auxiliaryMarkup = pedestrianEnabled
-      ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>`
-      : lightingEnabled ? `<button class="lighting"><ha-icon icon="mdi:lightbulb"></ha-icon><span>Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}</span></button>` : "";
+      ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
+    const controlsMarkup = (pillarLockAvailable || lightingAvailable)
+      ? `<div class="controls" style="grid-template-columns:repeat(${Number(pillarLockAvailable)+Number(lightingAvailable)},minmax(0,1fr))">${pillarLockAvailable ? `<button class="pillar-lock"><ha-icon icon="mdi:shield-lock"></ha-icon><span>Blokada słupka: ${pillarLockActive ? "WŁ." : "WYŁ."}</span></button>` : ""}${lightingAvailable ? `<button class="lighting"><ha-icon icon="mdi:lightbulb"></ha-icon><span>Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}</span></button>` : ""}</div>` : "";
     const closing = /zamykanie/i.test(status);
     const configuredLampMode = this._config.lamp_mode || "integration";
     const lampMode = configuredLampMode === "integration"
@@ -238,13 +218,24 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       if (actions.dataset.auxiliaryMode !== actionConfigKey) {
         actions.innerHTML = `<button class="main"><ha-icon icon="mdi:gate"></ha-icon><span>${mainLabel}</span></button>${auxiliaryMarkup}`;
         actions.dataset.auxiliaryMode = actionConfigKey;
-        this._bindActionButtons(pedestrianEnabled, lightingEnabled);
+        this._bindActionButtons(pedestrianEnabled);
+    this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
+    this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleSwitch(this._entity("entrance_lighting")));
       }
       actions.style.gridTemplateColumns = auxiliaryMode === "none" ? "1fr" : "1fr 1fr";
       const mainLabelNode = actions.querySelector(".main span");
       if (mainLabelNode) mainLabelNode.textContent = mainLabel;
       const auxiliaryLabelNode = actions.querySelector(".pedestrian span, .lighting span");
       if (auxiliaryLabelNode) auxiliaryLabelNode.textContent = pedestrianEnabled ? pedestrianLabel : `Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}`;
+      const pillarDot = this.shadowRoot.querySelector(".pillar-lock-dot");
+      if (pillarDot) {
+        pillarDot.setAttribute("fill", pillarLockState === "on" ? "#ed4545" : pillarLockState === "off" ? "#42c878" : "#89939a");
+        pillarDot.setAttribute("aria-label", pillarLockState === "on" ? "Blokada przycisku słupka włączona" : pillarLockState === "off" ? "Blokada przycisku słupka wyłączona" : "Brak danych o blokadzie słupka");
+      }
+      const lockButton = this.shadowRoot.querySelector(".pillar-lock span");
+      if (lockButton) lockButton.textContent = `Blokada słupka: ${pillarLockActive ? "WŁ." : "WYŁ."}`;
+      const lightingButton = this.shadowRoot.querySelector(".lighting span");
+      if (lightingButton) lightingButton.textContent = `Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}`;
       const lightGlow = this.shadowRoot.querySelector(".entrance-light-emission");
       if (lightGlow) lightGlow.style.display = lightingEnabled && entranceLightingActive ? "inline" : "none";
       const warning = this.shadowRoot.querySelector(".photocell-warning");
@@ -274,6 +265,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         button.main{color:#429ee8}
         button.pedestrian{color:#39b982}
         button.lighting{color:#e7b84b}
+        .controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+        button.pillar-lock{color:var(--primary-color)}
         button ha-icon{--mdc-icon-size:28px;flex:0 0 auto}
         button{display:flex;align-items:center;justify-content:center;gap:9px}
       </style>
@@ -322,11 +315,13 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
             </g>
             <g class="photocell-warning" transform="translate(174.5 79)" aria-label="${manualLockActive ? "Ręczna blokada zamknięcia" : "Fotokomórka wykryła przeszkodę"}" style="display:${photocellDanger || manualLockActive ? "inline" : "none"}"><path d="M0 -17 L19 16 H-19 Z" fill="#ffd21f" stroke="#171717" stroke-width="2.2" stroke-linejoin="round"/><path d="M0 -7 V5" stroke="#171717" stroke-width="3.5" stroke-linecap="round"/><circle cx="0" cy="10" r="1.9" fill="#171717"/></g>
             </g>
+            <circle class="pillar-lock-dot" cx="42.5" cy="68" r="5.5" fill="${pillarLockState === "on" ? "#ed4545" : pillarLockState === "off" ? "#42c878" : "#89939a"}" stroke="#17252b" stroke-width="1.5" aria-label="${pillarLockState === "on" ? "Blokada przycisku słupka włączona" : pillarLockState === "off" ? "Blokada przycisku słupka wyłączona" : "Brak danych o blokadzie słupka"}"/>
             <!-- Keep the P3 message in the foreground, centered directly below the warning triangle. -->
             <text class="manual-lock-label" x="174.5" y="111" style="display:${manualLockActive ? "inline" : "none"}">BLOKADA ZAMKNIĘCIA</text>
           </svg>
         </div>
-        <div class="actions" data-auxiliary-mode="${auxiliaryMode}"><button class="main"><ha-icon icon="mdi:gate"></ha-icon><span>${mainLabel}</span></button>${auxiliaryMarkup}</div>
+        <div class="actions" data-auxiliary-mode="${actionConfigKey}"><button class="main"><ha-icon icon="mdi:gate"></ha-icon><span>${mainLabel}</span></button>${auxiliaryMarkup}</div>
+        ${controlsMarkup}
       </ha-card>`;
     const head = this.shadowRoot.querySelector(".head");
     head.addEventListener("pointerdown", () => this._headerDown());
