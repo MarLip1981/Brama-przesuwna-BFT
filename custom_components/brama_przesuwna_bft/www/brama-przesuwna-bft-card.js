@@ -193,7 +193,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const auxiliaryMarkup = pedestrianEnabled
       ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
     const controlsMarkup = (pillarLockAvailable || lightingAvailable)
-      ? `<div class="controls" style="grid-template-columns:repeat(${Number(pillarLockAvailable)+Number(lightingAvailable)},minmax(0,1fr))">${pillarLockAvailable ? `<button class="pillar-lock"><ha-icon icon="mdi:shield-lock"></ha-icon><span>Blokada słupka: ${pillarLockActive ? "WŁ." : "WYŁ."}</span></button>` : ""}${lightingAvailable ? `<button class="lighting"><ha-icon icon="mdi:lightbulb"></ha-icon><span>Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}</span></button>` : ""}</div>` : "";
+      ? `<div class="controls" style="grid-template-columns:repeat(${Number(pillarLockAvailable)+Number(lightingAvailable)},minmax(0,1fr))">${pillarLockAvailable ? `<button class="pillar-lock"><ha-icon icon="mdi:shield-lock"></ha-icon><span>Blokada słupka: ${pillarLockState === "on" ? "WŁ." : pillarLockState === "off" ? "WYŁ." : "BRAK DANYCH"}</span></button>` : ""}${lightingAvailable ? `<button class="lighting"><ha-icon icon="mdi:lightbulb"></ha-icon><span>Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}</span></button>` : ""}</div>` : "";
     const closing = /zamykanie/i.test(status);
     const configuredLampMode = this._config.lamp_mode || "integration";
     const lampMode = configuredLampMode === "integration"
@@ -231,7 +231,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         pillarDot.setAttribute("aria-label", pillarLockState === "on" ? "Blokada przycisku słupka włączona" : pillarLockState === "off" ? "Blokada przycisku słupka wyłączona" : "Brak danych o blokadzie słupka");
       }
       const lockButton = this.shadowRoot.querySelector(".pillar-lock span");
-      if (lockButton) lockButton.textContent = `Blokada słupka: ${pillarLockActive ? "WŁ." : "WYŁ."}`;
+      if (lockButton) lockButton.textContent = `Blokada słupka: ${pillarLockState === "on" ? "WŁ." : pillarLockState === "off" ? "WYŁ." : "BRAK DANYCH"}`;
       const lightingButton = this.shadowRoot.querySelector(".lighting span");
       if (lightingButton) lightingButton.textContent = `Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}`;
       const lightGlow = this.shadowRoot.querySelector(".entrance-light-emission");
