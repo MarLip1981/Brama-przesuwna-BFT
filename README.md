@@ -238,7 +238,7 @@ Firmware udostępnia między innymi:
 Sensory zdarzeń fizycznych przycisków:
 - `sensor.brama_wjazdowa_ostatnie_nacisniecie_przycisku_bramy` — ostatnie zdarzenie przycisku bramy.
 - `sensor.brama_wjazdowa_ostatnie_nacisniecie_przycisku_furtki` — ostatnie zdarzenie przycisku furtki.
-- `sensor.brama_wjazdowa_ostatnie_nacisniecie_slupka` — ostatnie zdarzenie przycisku na słupku (dokładny identyfikator może zależeć od wcześniejszych zmian nazw encji).
+- `sensor.brama_wjazdowa_ostatnie_nacisniecie_przycisku_slupka` — ostatnie zdarzenie przycisku na słupku (dokładny identyfikator może zależeć od wcześniejszych zmian nazw encji).
 - „Krótkie naciśnięcie” przycisku bramy oznacza impuls P1; krótkie naciśnięcie przycisku furtki oznacza impuls P2.
 - „Długie przytrzymanie” przycisku bramy oznacza przełączenie P3 — blokady zamknięcia. Długie przytrzymanie przycisku furtki oznacza przełączenie programowej blokady przycisku słupka.
 - P4 — oświetlenie wjazdu — jest niezależnym przełącznikiem sterowanym z Home Assistant. Nie przełącza go długie przytrzymanie żadnego z dwóch przycisków ściennych.
