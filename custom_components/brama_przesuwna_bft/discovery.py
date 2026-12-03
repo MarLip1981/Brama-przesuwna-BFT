@@ -18,7 +18,8 @@ ROLE_HINTS = {
     "wicket_button_event": ("ostatnie naciśnięcie przycisku furtki", "zdarzenie przycisku furtki"),
     "pillar_button_event": ("ostatnie naciśnięcie przycisku słupka", "zdarzenie przycisku słupka"),
     "manual_lock": ("blokada zamknięcia",),
-    "entrance_lighting": ("oświetlenie", "oswietlenie", "przekaźnik 4", "relay 4"),
+    "pillar_button_lock": ("blokada przycisku furtki na słupku", "blokada przycisku słupka"),
+    "entrance_lighting": ("oświetlenie wjazdu", "oswietlenie wjazdu", "przekaźnik 4", "relay 4"),
 }
 
 
