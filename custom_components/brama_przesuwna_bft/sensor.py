@@ -8,6 +8,8 @@ from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .discovery import discover_esphome_gate_nodes
+
 from .const import (
     DOMAIN,
     OPTION_ENTRANCE_LIGHTING,
@@ -26,9 +28,7 @@ async def async_setup_entry(
     entity = JarvisGateSensor(entry)
     async_add_entities([entity])
 
-    entities = entry.options.get(
-        "esphome_entities", entry.data.get("esphome_entities", {})
-    )
+    entities = entity._entities()
     watched = [
         entity_id
         for role in (
@@ -77,10 +77,23 @@ class JarvisGateSensor(SensorEntity):
         return self._entry.options.get(key, self._entry.data.get(key, default))
 
     def _entities(self) -> dict:
-        """Return the currently configured ESPHome entity mapping."""
-        return self._entry.options.get(
+        """Return configured entities, migrating P4 from switch to light when detected."""
+        entities = dict(self._entry.options.get(
             "esphome_entities", self._entry.data.get("esphome_entities", {})
-        )
+        ))
+        configured_lighting = entities.get("entrance_lighting", "")
+        if configured_lighting.startswith("switch."):
+            device_id = self._entry.options.get(
+                "esphome_device_id", self._entry.data.get("esphome_device_id")
+            )
+            for node in discover_esphome_gate_nodes(self.hass):
+                if node.get("device_id") != device_id:
+                    continue
+                discovered_lighting = node.get("entities", {}).get("entrance_lighting", "")
+                if discovered_lighting.startswith("light."):
+                    entities["entrance_lighting"] = discovered_lighting
+                break
+        return entities
 
     @property
     def extra_state_attributes(self) -> dict:
