@@ -300,12 +300,17 @@ switch:
     pin: 25
     restore_mode: ALWAYS_OFF
 
-  # P4 — fizyczne oświetlenie wjazdu, sterowane z Home Assistant.
-  - platform: gpio
+  # P4 — wyjście przekaźnika oświetlenia; encja użytkowa jest typu light.
+  - platform: template
     id: switch_oswietlenie_wjazdu
-    name: "Oświetlenie wjazdu"
-    pin: 26
+    name: "Oświetlenie wjazdu — przekaźnik"
+    internal: true
+    optimistic: true
     restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - output.turn_on: oswietlenie_wjazdu_output
+    turn_off_action:
+      - output.turn_off: oswietlenie_wjazdu_output
 
   # Blokada przycisku słupkowego jest stanem logicznym — nie steruje przekaźnikiem.
   # Jej zmiana zachowuje dotychczasowe potwierdzenie kolorami słupka.
@@ -336,6 +341,18 @@ switch:
     id: podswietlenie_czerwone
     pin: ${gpio_podswietlenie_czerwone}
     internal: true
+    restore_mode: ALWAYS_OFF
+
+output:
+  - platform: gpio
+    id: oswietlenie_wjazdu_output
+    pin: 26
+
+light:
+  - platform: binary
+    id: light_oswietlenie_wjazdu
+    name: "Oświetlenie wjazdu"
+    output: oswietlenie_wjazdu_output
     restore_mode: ALWAYS_OFF
 
 # ============================================================
@@ -1087,6 +1104,25 @@ text_sensor:
     update_interval: never
 
 sensor:
+  - platform: internal_temperature
+    name: "Temperatura procesora"
+    update_interval: 60s
+    entity_category: diagnostic
+
+  - platform: wifi_signal
+    id: wifi_rssi
+    name: "Siła sygnału WiFi"
+    update_interval: 60s
+    entity_category: diagnostic
+
+  - platform: copy
+    source_id: wifi_rssi
+    name: "Jakość sygnału WiFi"
+    unit_of_measurement: "%"
+    entity_category: diagnostic
+    filters:
+      - lambda: return min(max(2.0f * (x + 100.0f), 0.0f), 100.0f);
+
   - platform: template
     name: "Pozycja bramy"
     id: pozycja_bramy_sensor
@@ -1110,3 +1146,4 @@ sensor:
   - platform: wifi_signal
     name: "Sygnał WiFi bramy"
     update_interval: 60s
+    entity_category: diagnostic
