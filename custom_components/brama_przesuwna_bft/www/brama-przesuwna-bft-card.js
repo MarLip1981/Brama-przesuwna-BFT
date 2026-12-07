@@ -12,7 +12,7 @@ const ROLES = {
   gate_button_event: { label: "Ostatnie naciśnięcie przycisku bramy", domains: ["sensor"], test: /ostatnie nacisniecie przycisku bramy|zdarzenie przycisku bramy/i },
   wicket_button_event: { label: "Ostatnie naciśnięcie przycisku furtki", domains: ["sensor"], test: /ostatnie nacisniecie przycisku furtki|zdarzenie przycisku furtki/i },
   pillar_button_event: { label: "Ostatnie naciśnięcie przycisku słupka", domains: ["sensor"], test: /ostatnie nacisniecie przycisku slupka|zdarzenie przycisku slupka/i },
-  entrance_lighting: { label: "Oświetlenie wjazdu — przekaźnik 4", domains: ["switch"], test: /oswietlenie|przekaznik 4|relay 4|rele 4/i },
+  entrance_lighting: { label: "Oświetlenie wjazdu — przekaźnik 4", domains: ["switch", "light"], test: /oswietlenie|przekaznik 4|relay 4|rele 4/i },
 };
 const MODE_ENTITY = "binary_sensor.brama_przesuwna_bft_tryb_furtki";
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -68,7 +68,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
        }) :
        role === "entrance_lighting" ? Object.keys(this._hass?.states || {}).find(id => {
          const state = this._hass.states[id];
-         return id.startsWith("switch.") && /oswietlenie|relay 4|rele 4|przekaznik 4/i.test(
+         return (id.startsWith("switch.") || id.startsWith("light.")) && /oswietlenie|relay 4|rele 4|przekaznik 4/i.test(
            normalize([id, state?.attributes?.friendly_name].join(" ")));
        }) :
        role === "gate_button_event" || role === "wicket_button_event" || role === "pillar_button_event" ?
@@ -81,6 +81,11 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   _state(id) { return this._hass?.states?.[id]?.state; }
   _press(id) { if (id && this._hass) this._hass.callService("button", "press", { entity_id: id }); }
   _toggleSwitch(id) { if (id && this._hass) this._hass.callService("switch", "toggle", { entity_id: id }); }
+  _toggleLighting(id) {
+    if (!id || !this._hass) return;
+    const domain = id.startsWith("light.") ? "light" : "switch";
+    this._hass.callService(domain, "toggle", { entity_id: id });
+  }
   _mainDown(event) {
     this._mainHoldFired = false;
     clearTimeout(this._mainHoldTimer);
@@ -271,7 +276,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         if (existingControls) existingControls.outerHTML = controlsMarkup;
         else actions.insertAdjacentHTML("afterend", controlsMarkup);
         this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
-        this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleSwitch(this._entity("entrance_lighting")));
+        this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleLighting(this._entity("entrance_lighting")));
       } else if (existingControls) {
         existingControls.remove();
       }
