@@ -7,6 +7,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .discovery import discover_esphome_gate_nodes
+
 from .const import DOMAIN, OPTION_ENTRANCE_LIGHTING, OPTION_LAMP_MODE, OPTION_OPENING_DIRECTION, OPTION_PEDESTRIAN_MODE
 
 
@@ -42,7 +44,21 @@ class PedestrianModeSensor(BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Expose the configured opening direction to the card."""
+        """Expose the configured opening direction and current entity mapping to the card."""
+        entities = dict(self._entry.options.get(
+            "esphome_entities", self._entry.data.get("esphome_entities", {})
+        ))
+        if entities.get("entrance_lighting", "").startswith("switch."):
+            device_id = self._entry.options.get(
+                "esphome_device_id", self._entry.data.get("esphome_device_id")
+            )
+            for node in discover_esphome_gate_nodes(self.hass):
+                if node.get("device_id") != device_id:
+                    continue
+                current_lighting = node.get("entities", {}).get("entrance_lighting", "")
+                if current_lighting.startswith("light."):
+                    entities["entrance_lighting"] = current_lighting
+                break
         return {
             "opening_direction": self._option(OPTION_OPENING_DIRECTION, "left"),
             "lamp_mode": self._option(OPTION_LAMP_MODE, "auto"),
@@ -54,7 +70,6 @@ class PedestrianModeSensor(BinarySensorEntity):
             "esphome_node_id": self._entry.options.get(
                 "esphome_node_id", self._entry.data.get("esphome_node_id")
             ),
-            "entities": self._entry.options.get(
-                "esphome_entities", self._entry.data.get("esphome_entities", {})
-            ),
+            "entities": entities,
+            "entrance_lighting_entity": entities.get("entrance_lighting", ""),
         }
