@@ -69,6 +69,14 @@ esphome:
         - lambda: |-
             id(czas_przejazdu_number).publish_state(id(czas_przejazdu_s));
             id(status_bramy).publish_state("Uruchamianie");
+            id(ostatnia_kalibracja_data).publish_state(
+              id(ostatnia_kalibracja_data_zapisana));
+            id(ostatnia_kalibracja_wynik).publish_state(
+              id(ostatnia_kalibracja_wynik_zapisany));
+            if (id(ostatnia_kalibracja_czas_s) >= 0) {
+              id(ostatnia_kalibracja_czas).publish_state(
+                id(ostatnia_kalibracja_czas_s));
+            }
 
 esp32:
   variant: esp32
@@ -202,6 +210,22 @@ globals:
     type: bool
     restore_value: yes
     initial_value: 'false'
+
+  # Trwała diagnostyka ostatniej zakończonej kalibracji.
+  - id: ostatnia_kalibracja_data_zapisana
+    type: std::string
+    restore_value: yes
+    initial_value: '"Brak danych"'
+
+  - id: ostatnia_kalibracja_wynik_zapisany
+    type: std::string
+    restore_value: yes
+    initial_value: '"Brak zakończonej kalibracji"'
+
+  - id: ostatnia_kalibracja_czas_s
+    type: int
+    restore_value: yes
+    initial_value: '-1'
 
   # Początek naciśnięcia przycisku bramy.
   - id: przycisk_bramy_start_ms
@@ -877,6 +901,24 @@ interval:
                   id(czas_przejazdu_number).publish_state(
                     zmierzony);
 
+                  const auto teraz = id(ha_time).now();
+                  if (teraz.is_valid()) {
+                    id(ostatnia_kalibracja_data_zapisana) =
+                      teraz.strftime("%Y-%m-%d %H:%M:%S");
+                  } else {
+                    id(ostatnia_kalibracja_data_zapisana) =
+                      "Czas HA niedostępny";
+                  }
+                  id(ostatnia_kalibracja_wynik_zapisany) =
+                    "Sukces";
+                  id(ostatnia_kalibracja_czas_s) = zmierzony;
+                  id(ostatnia_kalibracja_data).publish_state(
+                    id(ostatnia_kalibracja_data_zapisana));
+                  id(ostatnia_kalibracja_wynik).publish_state(
+                    id(ostatnia_kalibracja_wynik_zapisany));
+                  id(ostatnia_kalibracja_czas).publish_state(
+                    zmierzony);
+
                   id(status_bramy).publish_state(
                     "Zamknięta — kalibracja: " +
                     std::to_string(zmierzony) + " s");
@@ -885,6 +927,12 @@ interval:
                   id(kalibracja_tygodniowa) = false;
 
                 } else {
+                  if (zamowiona) {
+                    id(ostatnia_kalibracja_wynik_zapisany) =
+                      "Nieudana — pomiar odrzucony";
+                    id(ostatnia_kalibracja_wynik).publish_state(
+                      id(ostatnia_kalibracja_wynik_zapisany));
+                  }
                   id(status_bramy).publish_state("Zamknięta");
                   id(kalibracja_reczna) = false;
                 }
@@ -1025,6 +1073,19 @@ text_sensor:
           format: "Stan bramy: %s"
           args: ['x.c_str()']
 
+  # Diagnostyka trwałej historii kalibracji — nie jest używana przez Lovelace.
+  - platform: template
+    name: "Ostatnia kalibracja — data i godzina"
+    id: ostatnia_kalibracja_data
+    icon: "mdi:calendar-clock"
+    update_interval: never
+
+  - platform: template
+    name: "Ostatnia kalibracja — wynik"
+    id: ostatnia_kalibracja_wynik
+    icon: "mdi:check-circle-outline"
+    update_interval: never
+
 sensor:
   - platform: template
     name: "Pozycja bramy"
@@ -1037,6 +1098,14 @@ sensor:
       return roundf(id(pozycja_bramy));
     filters:
       - delta: 0.5
+
+  - platform: template
+    name: "Ostatnia kalibracja — zmierzony czas"
+    id: ostatnia_kalibracja_czas
+    unit_of_measurement: "s"
+    icon: "mdi:timer-check-outline"
+    accuracy_decimals: 0
+    update_interval: never
 
   - platform: wifi_signal
     name: "Sygnał WiFi bramy"
