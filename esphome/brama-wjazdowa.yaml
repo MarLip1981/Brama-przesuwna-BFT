@@ -300,18 +300,6 @@ switch:
     pin: 25
     restore_mode: ALWAYS_OFF
 
-  # P4 — wyjście przekaźnika oświetlenia; encja użytkowa jest typu light.
-  - platform: template
-    id: switch_oswietlenie_wjazdu
-    name: "Oświetlenie wjazdu — przekaźnik"
-    internal: true
-    optimistic: true
-    restore_mode: ALWAYS_OFF
-    turn_on_action:
-      - output.turn_on: oswietlenie_wjazdu_output
-    turn_off_action:
-      - output.turn_off: oswietlenie_wjazdu_output
-
   # Blokada przycisku słupkowego jest stanem logicznym — nie steruje przekaźnikiem.
   # Jej zmiana zachowuje dotychczasowe potwierdzenie kolorami słupka.
   - platform: template
