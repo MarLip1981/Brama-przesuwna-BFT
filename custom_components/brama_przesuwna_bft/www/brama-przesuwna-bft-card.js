@@ -52,6 +52,11 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   getCardSize() { return 3; }
   _entity(role) {
     const legacyKey = ({status:"status_entity",position:"position_entity",main_button:"main_button",pedestrian_button:"pedestrian_button",photocell:"photocell_entity",manual_lock:"manual_lock_entity",pillar_button_lock:"pillar_button_lock_entity",entrance_lighting:"entrance_lighting_entity",gate_button_event:"gate_button_event_entity",wicket_button_event:"wicket_button_event_entity",pillar_button_event:"pillar_button_event_entity"})[role];
+    // Prefer the integration's migrated light entity over a stale card-level switch mapping.
+    if (role === "entrance_lighting") {
+      const migrated = this._hass?.states?.[MODE_ENTITY]?.attributes?.entrance_lighting_entity;
+      if (migrated?.startsWith("light.")) return migrated;
+    }
     return this._config?.radio?.[role] || this._config?.[legacyKey] ||
       this._hass?.states?.[MODE_ENTITY]?.attributes?.entities?.[role] ||
       (role === "photocell" ? Object.keys(this._hass?.states || {}).find(id =>
