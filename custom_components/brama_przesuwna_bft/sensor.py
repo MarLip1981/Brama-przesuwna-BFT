@@ -28,7 +28,7 @@ async def async_setup_entry(
     entity = JarvisGateSensor(entry)
     async_add_entities([entity])
 
-    entities = entity._entities()
+    entities = entity._entities(hass)
     watched = [
         entity_id
         for role in (
@@ -76,7 +76,7 @@ class JarvisGateSensor(SensorEntity):
         """Read current option, falling back to initial setup data."""
         return self._entry.options.get(key, self._entry.data.get(key, default))
 
-    def _entities(self) -> dict:
+    def _entities(self, hass: HomeAssistant | None = None) -> dict:
         """Return configured entities, migrating P4 from switch to light when detected."""
         entities = dict(self._entry.options.get(
             "esphome_entities", self._entry.data.get("esphome_entities", {})
@@ -86,7 +86,7 @@ class JarvisGateSensor(SensorEntity):
             device_id = self._entry.options.get(
                 "esphome_device_id", self._entry.data.get("esphome_device_id")
             )
-            for node in discover_esphome_gate_nodes(self.hass):
+            for node in discover_esphome_gate_nodes(hass or self.hass):
                 if node.get("device_id") != device_id:
                     continue
                 discovered_lighting = node.get("entities", {}).get("entrance_lighting", "")
