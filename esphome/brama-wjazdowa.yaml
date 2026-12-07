@@ -906,7 +906,7 @@ interval:
                   id(czas_przejazdu_number).publish_state(
                     zmierzony);
 
-                  const auto teraz = id(ha_time).now();
+                  auto teraz = id(ha_time).now();
                   if (teraz.is_valid()) {
                     id(ostatnia_kalibracja_data_zapisana) =
                       teraz.strftime("%Y-%m-%d %H:%M:%S");
