@@ -31,7 +31,7 @@ ROLE_DOMAINS = {
     "pillar_button_event": ["sensor"],
     "manual_lock": ["switch"],
     "pillar_button_lock": ["switch"],
-    "entrance_lighting": ["switch"],
+    "entrance_lighting": ["switch", "light"],
 }
 ROLE_LABELS = {
     "status": "Stan bramy",
