@@ -312,17 +312,33 @@ Sygnał fotokomórki jest odczytywany przez wejście **GPIO23**. Pomiędzy obwod
 
 ## Struktura repozytorium
 
-- `esphome/brama-wjazdowa.yaml` — firmware sterownika ESP32.
-- `custom_components/brama_przesuwna_bft/` — integracja Home Assistant, konfigurator, sensory i frontend.
-- `custom_components/brama_przesuwna_bft/www/brama-przesuwna-bft-card.js` — karta Lovelace i jej edytor.
-- `lovelace/brama-wjazdowa.yaml` — archiwalna wersja karty YAML; wymaga `custom:button-card`.
-- `icon.svg` — grafika napędu BFT używana jako logo repozytorium.
+Repozytorium zawiera trzy główne elementy: firmware ESPHome, integrację Home Assistant oraz kartę Lovelace dostarczaną przez integrację.
 
-## Wersja
+- `esphome/brama-wjazdowa.yaml` — kompletny plik firmware ESPHome dla sterownika ESP32 Relay X4.
+- `custom_components/brama_przesuwna_bft/` — niestandardowa integracja Home Assistant:
+  - `manifest.json` — metadane i numer wersji integracji;
+  - `__init__.py`, `const.py` — inicjalizacja i stałe integracji;
+  - `config_flow.py`, `discovery.py` — konfiguracja graficzna, wykrywanie sterownika i wybór encji;
+  - `sensor.py`, `binary_sensor.py` — encje diagnostyczne i dane udostępniane przez integrację;
+  - `frontend.py` — rejestracja zasobu karty w Home Assistant;
+  - `www/brama-przesuwna-bft-card.js` — karta Lovelace wraz z edytorem konfiguracji;
+  - `strings.json`, `translations/pl.json`, `translations/en.json` — teksty konfiguratora i tłumaczenia;
+  - `brand/icon.png` — ikona integracji.
+- `lovelace/brama-wjazdowa.yaml` — starsza, ręcznie konfigurowana wersja karty YAML; wymaga `custom:button-card`. Nie jest potrzebna do korzystania z karty rejestrowanej automatycznie przez integrację.
+- `hacs.json` — metadane repozytorium dla HACS.
+- `icon.svg` — grafika używana jako logo repozytorium.
+- `Screenshot_20261101_180959_Home Assistant.jpg` — zrzut przykładowego widoku karty.
 
-Aktualna wersja integracji i karty: **1.15.5**.
+## Wersje
 
-Wersja 1.15.5 poprawia respektowanie ustawienia oświetlenia P4 w konfiguracji karty. Zachowuje rozdzielone sterowanie blokadą zamknięcia P3, programową blokadą przycisku słupka i oświetleniem P4. Długie przytrzymanie przycisku furtki przełącza wyłącznie blokadę słupka; oświetlenie ma niezależny przełącznik.
+Numery wersji integracji i firmware są niezależne:
+
+| Element | Aktualna wersja | Źródło wersji |
+|---|---:|---|
+| Integracja Home Assistant i dołączona karta Lovelace | **1.15.7** | `custom_components/brama_przesuwna_bft/manifest.json` |
+| Firmware ESPHome | **1.5** | `project.version` w `esphome/brama-wjazdowa.yaml` |
+
+Wersja integracji jest numerem odczytywanym przez Home Assistant i HACS. Wersja projektu firmware jest osobnym identyfikatorem publikowanym przez ESPHome. Zmiana jednego numeru nie aktualizuje automatycznie drugiego.
 
 ## Zgłaszanie problemów
 
