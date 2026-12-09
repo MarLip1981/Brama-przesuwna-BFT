@@ -335,8 +335,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         @keyframes beaconBlink{0%,49.999%{opacity:0}50%,100%{opacity:1}}
         .pillar-lock-flash-fast{animation:pillarLockFlashFast 300ms linear 3}
         .pillar-lock-flash-slow{animation:pillarLockFlashSlow 1s linear 3}
-        @keyframes pillarLockFlashFast{0%,50%,100%{opacity:1}25%,75%{opacity:.12}}
-        @keyframes pillarLockFlashSlow{0%,50%,100%{opacity:1}25%,75%{opacity:.12}}
+        @keyframes pillarLockFlashFast{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
+        @keyframes pillarLockFlashSlow{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
         button{touch-action:none;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
