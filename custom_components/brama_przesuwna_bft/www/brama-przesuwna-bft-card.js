@@ -30,6 +30,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._mainHoldFired = false;
     this._auxHoldTimer = null;
     this._auxHoldFired = false;
+    this._pillarLockState = null;
+    this._pendingPillarLockFlash = null;
   }
   setConfig(config) {
     this._config = {
@@ -47,7 +49,18 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     };
     this._render();
   }
-  set hass(value) { this._hass = value; this._render(); }
+  set hass(value) {
+    const previous = this._pillarLockState;
+    this._hass = value;
+    const lockState = this._state(this._entity("pillar_button_lock"));
+    if ((previous === "on" || previous === "off") &&
+        (lockState === "on" || lockState === "off") &&
+        previous !== lockState) {
+      this._pendingPillarLockFlash = lockState;
+    }
+    this._pillarLockState = lockState === "on" || lockState === "off" ? lockState : null;
+    this._render();
+  }
   get hass() { return this._hass; }
   getCardSize() { return 3; }
   _entity(role) {
@@ -275,6 +288,13 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       if (pillarDot) {
         pillarDot.setAttribute("fill", pillarLockState === "on" ? "#ed4545" : pillarLockState === "off" ? "#42c878" : "#89939a");
         pillarDot.setAttribute("aria-label", pillarLockState === "on" ? "Blokada przycisku słupka włączona" : pillarLockState === "off" ? "Blokada przycisku słupka wyłączona" : "Brak danych o blokadzie słupka");
+        if (this._pendingPillarLockFlash) {
+          pillarDot.classList.remove("pillar-lock-flash-fast", "pillar-lock-flash-slow");
+          void pillarDot.getBoundingClientRect();
+          pillarDot.classList.add(this._pendingPillarLockFlash === "on"
+            ? "pillar-lock-flash-fast" : "pillar-lock-flash-slow");
+          this._pendingPillarLockFlash = null;
+        }
       }
       const existingControls = this.shadowRoot.querySelector(".controls");
       if (controlsMarkup) {
@@ -313,6 +333,10 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         .beacon-emission{transition:opacity .2s ease}
         .beacon-blink{animation:beaconBlink 1s steps(1,end) infinite}
         @keyframes beaconBlink{0%,49.999%{opacity:0}50%,100%{opacity:1}}
+        .pillar-lock-flash-fast{animation:pillarLockFlashFast 300ms linear 3}
+        .pillar-lock-flash-slow{animation:pillarLockFlashSlow 1s linear 3}
+        @keyframes pillarLockFlashFast{0%,50%,100%{opacity:1}25%,75%{opacity:.12}}
+        @keyframes pillarLockFlashSlow{0%,50%,100%{opacity:1}25%,75%{opacity:.12}}
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
         button{touch-action:none;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
