@@ -1015,6 +1015,7 @@ interval:
               id(pozycja_bramy) = 0.0f;
               id(pozycja_zgadywana) = false;
               id(kierunek_ruchu) = "idle";
+              id(ostatni_ruch) = "closing";
               id(fotokomorka_podczas_zamykania) = false;
             }
           }
