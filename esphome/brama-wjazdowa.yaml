@@ -7,10 +7,13 @@
 # GPIO33 — P2: przekaźnik sterujący furtką
 # GPIO25 — P3: przekaźnik blokady zamknięcia bramy
 # GPIO26 — P4: przekaźnik oświetlenia wjazdu (sterowany niezależnie od blokady słupka)
-# GPIO19 — dodatkowy przekaźnik 5 V: zielony (wolne miganie)
-# GPIO21 — dodatkowy przekaźnik 5 V: czerwony (szybkie miganie)
-# Wyjścia 19/21 ustawiane jako OFF po starcie firmware; dla pewnego OFF
-# w czasie resetu modułu zastosować wejścia przekaźników z pull-down.
+# GPIO19 — dodatkowy moduł przekaźnika 5 V: zielony (wolne miganie)
+# GPIO21 — dodatkowy moduł przekaźnika 5 V: czerwony (szybkie miganie)
+# Moduły 19/21 są aktywne stanem NISKIM. Piny pracują jako OUTPUT_OPEN_DRAIN
+# z inverted: ON = zwarcie do GND (przekaźnik załączony),
+# OFF = pin pływa, a podciąg modułu do 5 V wyłącza przekaźnik.
+# (Przy 3,3 V push-pull moduł nie wyłączał się.) Dla pewnego OFF podczas
+# resetu modułu dodać rezystor ok. 10 kΩ z IN do 5 V.
 #
 # WEJŚCIA:
 # GPIO18 — przycisk ścienny bramy
@@ -40,15 +43,20 @@
 # Przechowują ostatnie rozpoznane zdarzenie przycisku bramy, furtki i słupka,
 # dzięki czemu karta Lovelace może je wyświetlać.
 #
-# SCA: OFF stabilnie = zamknięta
+# SCA (ostateczne źródło prawdy o stanie bramy):
+#      OFF stabilnie = zamknięta (ZAWSZE wymusza "Zamknięta")
 #      ON stabilnie  = otwieranie / otwarta / zatrzymana
-#      miganie       = zamykanie
+#      miganie       = zamykanie (ZAWSZE, z każdego stanu; także auto-zamknięcie
+#                      po fotokomórce i polecenia z pilota)
+#      ON stale dłużej niż czas przejazdu + 3 s = otwarta
+# Model pozycji (%) służy głównie do wyświetlania i kalibracji czasu przejazdu.
 # ============================================================
 
 substitutions:
   prog_miganie: "1200"
   prog_stabilny: "1500"
   czas_po_impulsie: "4000"
+  czas_po_stopie: "1500"        # ms: ochrona przed fałszywym miganiem tuż po własnym impulsie
   czas_dlugi_przycisk: "1500"  # ms: próg długiego przytrzymania
   # GPIO wolne i niestrapujące w module ESP32-WROOM; potwierdzić pad/wiring.
   gpio_przycisk_slupka: "16"
@@ -61,7 +69,7 @@ esphome:
 
   project:
     name: MarLip1981.BramaPrzesuwnaBFT
-    version: "1.5"
+    version: "1.6"
 
   on_boot:
     - priority: -100
@@ -320,14 +328,23 @@ switch:
       - switch.turn_off: podswietlenie_czerwone
       - script.execute: migaj_zielonym
 
+  # Moduły przekaźników 5 V aktywne stanem NISKIM.
+  # OUTPUT_OPEN_DRAIN + inverted: OFF = pin pływa (moduł wyłączony),
+  # ON = pin zwarty do GND (moduł załączony).
   - platform: gpio
     id: podswietlenie_zielone
-    pin: ${gpio_podswietlenie_zielone}
+    pin:
+      number: ${gpio_podswietlenie_zielone}
+      mode: OUTPUT_OPEN_DRAIN
+      inverted: true
     internal: true
     restore_mode: ALWAYS_OFF
   - platform: gpio
     id: podswietlenie_czerwone
-    pin: ${gpio_podswietlenie_czerwone}
+    pin:
+      number: ${gpio_podswietlenie_czerwone}
+      mode: OUTPUT_OPEN_DRAIN
+      inverted: true
     internal: true
     restore_mode: ALWAYS_OFF
 
@@ -697,6 +714,8 @@ binary_sensor:
 
   # ----------------------------------------------------------
   # SCA — GPIO22
+  # Tymczasowo widoczny w HA (diagnostyka). Po naprawie można
+  # przywrócić "internal: true".
   # ----------------------------------------------------------
   - platform: gpio
     id: stan_aux_sca
@@ -704,8 +723,7 @@ binary_sensor:
     pin:
       number: 22
       mode: INPUT_PULLUP
-      inverted: true
-    internal: true
+      inverted: false # bardzo wazne aby nie odwracac odczytu
     filters:
       - delayed_on: 80ms
       - delayed_off: 80ms
@@ -788,9 +806,28 @@ interval:
           const bool stabilny =
             od_zbocza >= ${prog_stabilny};
 
+          // Długa blokada (4 s) — tylko dla korekt 3a/3b/3c.
           const bool po_impulsie =
             id(ostatni_impuls_ms) != 0 &&
             (now - id(ostatni_impuls_ms)) < ${czas_po_impulsie};
+
+          // Krótka ochrona (1,5 s) — dla wykrywania migania.
+          // Miganie SCA ma pierwszeństwo, bo brama może zacząć zamykać
+          // sama (auto-zamknięcie po fotokomórce, pilot).
+          const bool po_stopie =
+            id(ostatni_impuls_ms) != 0 &&
+            (now - id(ostatni_impuls_ms)) < ${czas_po_stopie};
+
+          // ---- TYMCZASOWY LOG DIAGNOSTYCZNY (usunąć po naprawie) ----
+          static unsigned long ost_log = 0;
+          if (now - ost_log > 2000) {
+            ost_log = now;
+            ESP_LOGI("diag",
+              "sca=%d zbocza=%d od_zb=%lu stab=%d miga=%d kier=%s poz=%.0f",
+              (int)sca, id(liczba_zboczy_sca), od_zbocza,
+              (int)stabilny, (int)miga,
+              id(kierunek_ruchu).c_str(), id(pozycja_bramy));
+          }
 
           // ---- Start po uruchomieniu ESP ----
           if (now < 3000) {
@@ -815,7 +852,7 @@ interval:
           }
 
           // ---- 1. Miganie SCA = zamykanie ----
-          if (!po_impulsie &&
+          if (!po_stopie &&
               miga &&
               id(kierunek_ruchu) != "closing") {
 
@@ -858,6 +895,24 @@ interval:
             }
           }
 
+          // ---- Strażnik: SCA stale ON dłużej niż czas przejazdu + 3 s = otwarta ----
+          {
+            const bool status_otwarta =
+              id(status_bramy).state.rfind("Otwarta", 0) == 0;
+
+            if (sca &&
+                id(kierunek_ruchu) != "closing" &&
+                od_zbocza > (unsigned long)((czas_s + 3) * 1000) &&
+                (id(pozycja_bramy) < 100.0f || !status_otwarta)) {
+              id(kierunek_ruchu) = "idle";
+              id(pozycja_bramy) = 100.0f;
+              id(pozycja_zgadywana) = true;
+              id(status_bramy).publish_state("Otwarta");
+              ESP_LOGI("brama",
+                "SCA stale ON ponad czas przejazdu -> Otwarta");
+            }
+          }
+
           // Tuż po własnym poleceniu SCA może jeszcze nie nadążać.
           if (po_impulsie) {
             return;
@@ -865,10 +920,15 @@ interval:
 
           // ---- 3. Korekty na podstawie stabilnego SCA ----
 
-          // 3a. SCA stabilnie OFF = brama zamknięta.
+          // 3a. SCA stabilnie OFF = brama zamknięta (TWARDA REGUŁA).
+          // Wykonuje się, gdy model albo tekst statusu mówią coś innego niż "Zamknięta".
           if (!sca && stabilny) {
+            const bool status_zamknieta =
+              id(status_bramy).state.rfind("Zamknięta", 0) == 0;
+
             if (id(kierunek_ruchu) != "idle" ||
-                id(pozycja_bramy) > 0.0f) {
+                id(pozycja_bramy) > 0.0f ||
+                !status_zamknieta) {
 
               if (id(kierunek_ruchu) == "closing") {
                 const unsigned long dlugosc =
@@ -948,6 +1008,8 @@ interval:
 
               } else {
                 id(status_bramy).publish_state("Zamknięta");
+                ESP_LOGI("brama",
+                  "SCA stabilnie OFF -> wymuszone Zamknięta");
               }
 
               id(pozycja_bramy) = 0.0f;
