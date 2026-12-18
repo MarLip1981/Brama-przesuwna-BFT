@@ -340,7 +340,7 @@ switch:
   - platform: gpio
     id: podswietlenie_zielone
     pin:
-      number: \${gpio_podswietlenie_zielone}
+      number: ${gpio_podswietlenie_zielone}
       mode: OUTPUT_OPEN_DRAIN
       inverted: true
     internal: true
@@ -348,7 +348,7 @@ switch:
   - platform: gpio
     id: podswietlenie_czerwone
     pin:
-      number: \${gpio_podswietlenie_czerwone}
+      number: ${gpio_podswietlenie_czerwone}
       mode: OUTPUT_OPEN_DRAIN
       inverted: true
     internal: true
@@ -382,7 +382,7 @@ script:
   - id: dlugie_przytrzymanie_bramy
     mode: restart
     then:
-      - delay: \${czas_dlugi_przycisk}ms
+      - delay: ${czas_dlugi_przycisk}ms
       - if:
           condition:
             lambda: |-
@@ -409,7 +409,7 @@ script:
   - id: dlugie_przytrzymanie_furtki
     mode: restart
     then:
-      - delay: \${czas_dlugi_przycisk}ms
+      - delay: ${czas_dlugi_przycisk}ms
       - if:
           condition:
             lambda: |-
@@ -624,7 +624,7 @@ binary_sensor:
           const unsigned long czas =
             millis() - id(przycisk_bramy_start_ms);
 
-          if (czas < \${czas_dlugi_przycisk} &&
+          if (czas < ${czas_dlugi_przycisk} &&
               !id(przycisk_bramy_dlugie)) {
             ESP_LOGI("przyciski",
               "Krótkie naciśnięcie przycisku bramy");
@@ -680,7 +680,7 @@ binary_sensor:
           const unsigned long czas =
             millis() - id(przycisk_furtki_start_ms);
 
-          if (czas < \${czas_dlugi_przycisk} &&
+          if (czas < ${czas_dlugi_przycisk} &&
               !id(przycisk_furtki_dlugie)) {
             ESP_LOGI("przyciski",
               "Krótkie naciśnięcie przycisku furtki");
@@ -704,7 +704,7 @@ binary_sensor:
     id: przycisk_furtki_slupka
     name: "Przycisk furtki na słupku"
     pin:
-      number: \${gpio_przycisk_slupka}
+      number: ${gpio_przycisk_slupka}
       mode: INPUT_PULLUP
       inverted: true
     filters:
@@ -757,7 +757,7 @@ binary_sensor:
       - lambda: |-
           const unsigned long now = millis();
           if (id(liczba_zboczy_sca) == 0 ||
-              (now - id(ostatnia_zmiana_sca_ms)) > \${prog_miganie}) {
+              (now - id(ostatnia_zmiana_sca_ms)) > ${prog_miganie}) {
             id(liczba_zboczy_sca) = 1;
             id(poczatek_serii_sca_ms) = now;
           } else {
@@ -826,22 +826,22 @@ interval:
 
           const bool miga =
             id(liczba_zboczy_sca) >= 2 &&
-            od_zbocza < \${prog_miganie};
+            od_zbocza < ${prog_miganie};
 
           const bool stabilny =
-            od_zbocza >= \${prog_stabilny};
+            od_zbocza >= ${prog_stabilny};
 
           // Długa blokada (4 s) — tylko dla korekt 3a/3b/3c.
           const bool po_impulsie =
             id(ostatni_impuls_ms) != 0 &&
-            (now - id(ostatni_impuls_ms)) < \${czas_po_impulsie};
+            (now - id(ostatni_impuls_ms)) < ${czas_po_impulsie};
 
           // Krótka ochrona (1,5 s) — dla wykrywania migania.
           // Miganie SCA ma pierwszeństwo, bo brama może zacząć zamykać
           // sama (auto-zamknięcie po fotokomórce, pilot).
           const bool po_stopie =
             id(ostatni_impuls_ms) != 0 &&
-            (now - id(ostatni_impuls_ms)) < \${czas_po_stopie};
+            (now - id(ostatni_impuls_ms)) < ${czas_po_stopie};
 
           // ---- Start po uruchomieniu ESP ----
           if (now < 3000) {
