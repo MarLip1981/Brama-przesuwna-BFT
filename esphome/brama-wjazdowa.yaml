@@ -19,7 +19,7 @@
 # GPIO18 — przycisk ścienny bramy
 # GPIO17 — przycisk ścienny furtki
 # GPIO16 — przycisk chwilowy furtki na słupku, niezależny od GPIO17
-# GPIO22 — sygnał SCA z AUX2
+# GPIO15 — sygnał SCA z AUX2 (docelowe wejście; GPIO22 uszkodzone)
 # GPIO23 — fotokomórka przez optoizolator (pin współdzielony z LED statusu płytki)
 #
 # UWAGA:
@@ -713,17 +713,19 @@ binary_sensor:
                 state: "Krótkie naciśnięcie — zablokowany"
 
   # ----------------------------------------------------------
-  # SCA — GPIO22
-  # Tymczasowo widoczny w HA (diagnostyka). Po naprawie można
-  # przywrócić "internal: true".
+  # SCA — GPIO15 (docelowe wejście sygnału AUX2 z centrali BFT).
+  # GPIO22 uległo uszkodzeniu i nie jest już używane.
+  # Wejście jest widoczne w Home Assistant do diagnostyki.
+  # inverted: true — potwierdzona, prawidłowa polaryzacja sygnału:
+  # stabilne OFF = brama zamknięta; stabilne ON = sygnał aktywny.
   # ----------------------------------------------------------
   - platform: gpio
     id: stan_aux_sca
-    name: "SCA — stan surowy"
+    name: "SCA — stan logiczny"
     pin:
-      number: 22
+      number: 15
       mode: INPUT_PULLUP
-      inverted: false # bardzo wazne aby nie odwracac odczytu
+      inverted: true
     filters:
       - delayed_on: 80ms
       - delayed_off: 80ms
