@@ -19,7 +19,7 @@
 # GPIO18 — przycisk ścienny bramy
 # GPIO17 — przycisk ścienny furtki
 # GPIO16 — przycisk chwilowy furtki na słupku, niezależny od GPIO17
-# GPIO15 — sygnał SCA z AUX2 (docelowe wejście; GPIO22 uszkodzone)
+# GPIO15 — sygnał SCA z AUX2 (docelowe wejście; GPIO22 jest uszkodzone)
 # GPIO23 — fotokomórka przez optoizolator (pin współdzielony z LED statusu płytki)
 #
 # UWAGA:
@@ -55,6 +55,9 @@
 substitutions:
   prog_miganie: "1200"
   prog_stabilny: "1500"
+  # ms: czas, w którym po własnym impulsie ESP nie koryguje stanu z SCA.
+  # Bez pre-alarmu wystarcza 4 s. Przy włączonym pre-alarmie ustawić:
+  # czas pre-alarmu + ok. 3 s (np. 10000).
   czas_po_impulsie: "4000"
   czas_po_stopie: "1500"        # ms: ochrona przed fałszywym miganiem tuż po własnym impulsie
   czas_dlugi_przycisk: "1500"  # ms: próg długiego przytrzymania
@@ -96,6 +99,9 @@ esp32:
       sram1_as_iram: false
 
 logger:
+
+# Zapisuje w logu przyczynę ostatniego resetu (np. brownout, OTA, zasilanie).
+debug:
 
 api:
   encryption:
@@ -334,7 +340,7 @@ switch:
   - platform: gpio
     id: podswietlenie_zielone
     pin:
-      number: ${gpio_podswietlenie_zielone}
+      number: \${gpio_podswietlenie_zielone}
       mode: OUTPUT_OPEN_DRAIN
       inverted: true
     internal: true
@@ -342,7 +348,7 @@ switch:
   - platform: gpio
     id: podswietlenie_czerwone
     pin:
-      number: ${gpio_podswietlenie_czerwone}
+      number: \${gpio_podswietlenie_czerwone}
       mode: OUTPUT_OPEN_DRAIN
       inverted: true
     internal: true
@@ -376,7 +382,7 @@ script:
   - id: dlugie_przytrzymanie_bramy
     mode: restart
     then:
-      - delay: ${czas_dlugi_przycisk}ms
+      - delay: \${czas_dlugi_przycisk}ms
       - if:
           condition:
             lambda: |-
@@ -403,7 +409,7 @@ script:
   - id: dlugie_przytrzymanie_furtki
     mode: restart
     then:
-      - delay: ${czas_dlugi_przycisk}ms
+      - delay: \${czas_dlugi_przycisk}ms
       - if:
           condition:
             lambda: |-
@@ -461,6 +467,16 @@ script:
     parameters:
       furtka: bool
     then:
+      # Zabezpieczenie: żadne polecenie (przycisk, HA, zdarzenie startowe)
+      # nie może wysłać impulsu do centrali w pierwszych 5 s po starcie ESP.
+      - if:
+          condition:
+            lambda: 'return millis() < 5000;'
+          then:
+            - lambda: |-
+                ESP_LOGW("brama",
+                  "Polecenie zignorowane: za wcześnie po starcie");
+            - script.stop: komenda
       - lambda: |-
           const unsigned long now = millis();
           id(ostatni_impuls_ms) = now;
@@ -590,7 +606,8 @@ binary_sensor:
       inverted: true
     internal: true
     filters:
-      - delayed_on: 30ms
+      # 100 ms: odfiltrowuje krótkie zakłócenia na długim przewodzie przycisku.
+      - delayed_on: 100ms
       - delayed_off: 30ms
 
     on_press:
@@ -602,10 +619,12 @@ binary_sensor:
     on_release:
       - script.stop: dlugie_przytrzymanie_bramy
       - lambda: |-
+          // Ignoruj fałszywe "puszczenie" zaraz po starcie ESP.
+          if (millis() < 5000) return;
           const unsigned long czas =
             millis() - id(przycisk_bramy_start_ms);
 
-          if (czas < ${czas_dlugi_przycisk} &&
+          if (czas < \${czas_dlugi_przycisk} &&
               !id(przycisk_bramy_dlugie)) {
             ESP_LOGI("przyciski",
               "Krótkie naciśnięcie przycisku bramy");
@@ -643,7 +662,8 @@ binary_sensor:
       inverted: true
     internal: true
     filters:
-      - delayed_on: 30ms
+      # 100 ms: odfiltrowuje krótkie zakłócenia na długim przewodzie przycisku.
+      - delayed_on: 100ms
       - delayed_off: 30ms
 
     on_press:
@@ -655,10 +675,12 @@ binary_sensor:
     on_release:
       - script.stop: dlugie_przytrzymanie_furtki
       - lambda: |-
+          // Ignoruj fałszywe "puszczenie" zaraz po starcie ESP.
+          if (millis() < 5000) return;
           const unsigned long czas =
             millis() - id(przycisk_furtki_start_ms);
 
-          if (czas < ${czas_dlugi_przycisk} &&
+          if (czas < \${czas_dlugi_przycisk} &&
               !id(przycisk_furtki_dlugie)) {
             ESP_LOGI("przyciski",
               "Krótkie naciśnięcie przycisku furtki");
@@ -682,7 +704,7 @@ binary_sensor:
     id: przycisk_furtki_slupka
     name: "Przycisk furtki na słupku"
     pin:
-      number: ${gpio_przycisk_slupka}
+      number: \${gpio_przycisk_slupka}
       mode: INPUT_PULLUP
       inverted: true
     filters:
@@ -699,7 +721,10 @@ binary_sensor:
     on_release:
       - if:
           condition:
-            switch.is_off: switch_blokada_slupka
+            and:
+              # Ignoruj fałszywe "puszczenie" przycisku zaraz po starcie ESP.
+              - lambda: 'return millis() > 5000;'
+              - switch.is_off: switch_blokada_slupka
           then:
             - script.execute:
                 id: komenda
@@ -713,15 +738,13 @@ binary_sensor:
                 state: "Krótkie naciśnięcie — zablokowany"
 
   # ----------------------------------------------------------
-  # SCA — GPIO15 (docelowe wejście sygnału AUX2 z centrali BFT).
-  # GPIO22 uległo uszkodzeniu i nie jest już używane.
-  # Wejście jest widoczne w Home Assistant do diagnostyki.
-  # inverted: true — potwierdzona, prawidłowa polaryzacja sygnału:
-  # stabilne OFF = brama zamknięta; stabilne ON = sygnał aktywny.
+  # SCA — GPIO15 (docelowe wejście)
+  # Sygnał z AUX2; GPIO22 jest uszkodzone.
+  # Wejście ma potwierdzoną polaryzację inverted: true.
   # ----------------------------------------------------------
   - platform: gpio
     id: stan_aux_sca
-    name: "SCA — stan logiczny"
+    name: "SCA — stan surowy"
     pin:
       number: 15
       mode: INPUT_PULLUP
@@ -734,7 +757,7 @@ binary_sensor:
       - lambda: |-
           const unsigned long now = millis();
           if (id(liczba_zboczy_sca) == 0 ||
-              (now - id(ostatnia_zmiana_sca_ms)) > ${prog_miganie}) {
+              (now - id(ostatnia_zmiana_sca_ms)) > \${prog_miganie}) {
             id(liczba_zboczy_sca) = 1;
             id(poczatek_serii_sca_ms) = now;
           } else {
@@ -803,33 +826,22 @@ interval:
 
           const bool miga =
             id(liczba_zboczy_sca) >= 2 &&
-            od_zbocza < ${prog_miganie};
+            od_zbocza < \${prog_miganie};
 
           const bool stabilny =
-            od_zbocza >= ${prog_stabilny};
+            od_zbocza >= \${prog_stabilny};
 
           // Długa blokada (4 s) — tylko dla korekt 3a/3b/3c.
           const bool po_impulsie =
             id(ostatni_impuls_ms) != 0 &&
-            (now - id(ostatni_impuls_ms)) < ${czas_po_impulsie};
+            (now - id(ostatni_impuls_ms)) < \${czas_po_impulsie};
 
           // Krótka ochrona (1,5 s) — dla wykrywania migania.
           // Miganie SCA ma pierwszeństwo, bo brama może zacząć zamykać
           // sama (auto-zamknięcie po fotokomórce, pilot).
           const bool po_stopie =
             id(ostatni_impuls_ms) != 0 &&
-            (now - id(ostatni_impuls_ms)) < ${czas_po_stopie};
-
-          // ---- TYMCZASOWY LOG DIAGNOSTYCZNY (usunąć po naprawie) ----
-          static unsigned long ost_log = 0;
-          if (now - ost_log > 2000) {
-            ost_log = now;
-            ESP_LOGI("diag",
-              "sca=%d zbocza=%d od_zb=%lu stab=%d miga=%d kier=%s poz=%.0f",
-              (int)sca, id(liczba_zboczy_sca), od_zbocza,
-              (int)stabilny, (int)miga,
-              id(kierunek_ruchu).c_str(), id(pozycja_bramy));
-          }
+            (now - id(ostatni_impuls_ms)) < \${czas_po_stopie};
 
           // ---- Start po uruchomieniu ESP ----
           if (now < 3000) {
@@ -853,7 +865,7 @@ interval:
             return;
           }
 
-          // ---- 1. Miganie SCA = zamykanie ----
+          // ---- 1. Miganie SCA = zamykanie (zawsze) ----
           if (!po_stopie &&
               miga &&
               id(kierunek_ruchu) != "closing") {
