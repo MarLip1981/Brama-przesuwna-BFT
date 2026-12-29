@@ -315,7 +315,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     // beacon's 1-second blink cycle aligned to a stable clock phase.
     const lampBlinkPhase = (Date.now() % 1000) / 1000;
     const statusClass = moving ? "moving" : open ? "open" : closed ? "closed" : "";
-    if (this.shadowRoot.querySelector(".head")) {
+    if (this.shadowRoot.querySelector(".gate-leaf")) {
       const statusNode = this.shadowRoot.querySelector(".status");
       statusNode.textContent = statusLabel;
       statusNode.className = "status " + statusClass;
