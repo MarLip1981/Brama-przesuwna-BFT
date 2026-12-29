@@ -48,6 +48,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       pedestrian_mode: config.pedestrian_mode || "integration",
       entrance_lighting: config.entrance_lighting || "integration",
       opening_direction: config.opening_direction || "integration",
+      preview: config.preview === true,
     };
     this._render();
   }
@@ -246,7 +247,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   }
   _headerUp() { clearTimeout(this._holdTimer); }
   _render() {
-    if (!this._config || !this._hass) return;
+    if (!this._config) return;
+    if (this._config.preview) {
+      this._renderPreview();
+      return;
+    }
+    if (!this._hass) return;
     const mode = this._hass.states?.[MODE_ENTITY];
     const positionId = this._entity("position"), statusId = this._entity("status");
     const mainButton = this._entity("main_button"), pedestrianButton = this._entity("pedestrian_button");
@@ -461,8 +467,57 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this.shadowRoot.querySelector(".manual-lock-toggle")?.addEventListener("click", () => this._toggleSwitch(this._entity("manual_lock")));
     this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleLighting(this._entity("entrance_lighting")));
   }
+  _renderPreview() {
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host{display:block;color:var(--primary-text-color)}
+        ha-card{display:block;padding:12px;overflow:hidden;border-radius:20px;background:var(--ha-card-background,var(--card-background-color));box-shadow:var(--ha-card-box-shadow,none)}
+        .head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 4px 8px}
+        h2{font-size:18px;margin:0;font-weight:650}.status{font-size:13px;font-weight:600;color:#42c878;white-space:nowrap}
+        .scene{width:100%;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,rgba(100,130,145,.10),rgba(30,55,65,.16))}
+        svg{display:block;width:100%;height:auto;max-height:142px}
+        .actions,.controls{display:grid;gap:7px;margin-top:8px}
+        .actions{grid-template-columns:1fr 1fr}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+        button{display:flex;min-width:0;min-height:43px;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border:0;border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:600 11px/1.2 inherit;text-align:center}
+        button.main{color:#429ee8}button.pedestrian{color:#39b982}button.pillar{color:var(--primary-color)}button.lock{color:#ed6565}button.light{color:#e7b84b}
+        ha-icon{--mdc-icon-size:19px;flex:0 0 auto}
+      </style>
+      <ha-card>
+        <div class="head"><h2>${esc(this._config.name || "Brama wjazdowa")}</h2><div class="status">● Zamknięta</div></div>
+        <div class="scene">
+          <svg viewBox="0 0 400 150" role="img" aria-label="Podgląd bramy przesuwnej BFT">
+            <defs>
+              <linearGradient id="previewGate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aabb2"/><stop offset="1" stop-color="#526a75"/></linearGradient>
+              <linearGradient id="previewSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8299a3" stop-opacity=".10"/><stop offset="1" stop-color="#263d48" stop-opacity=".20"/></linearGradient>
+            </defs>
+            <rect x="3" y="3" width="394" height="144" rx="11" fill="url(#previewSky)"/>
+            <path d="M5 126H395" stroke="#71858d" stroke-width="2" opacity=".8"/>
+            <g fill="#647b85" stroke="#40545e" stroke-width="1"><path d="M5 48H34V106H5Z M298 48H395V106H298Z"/><path d="M5 61H34 M5 75H34 M5 89H34 M298 61H395 M298 75H395 M298 89H395" stroke="#9aabb2" stroke-width="2"/></g>
+            <rect x="35" y="29" width="16" height="98" rx="2" fill="#aab7bc" stroke="#61747d" stroke-width="2"/>
+            <rect x="279" y="29" width="19" height="98" rx="2" fill="#aab7bc" stroke="#61747d" stroke-width="2"/>
+            <path d="M280 29V21Q280 10 288.5 10Q297 10 297 21V29" fill="#596b73" stroke="#40545e" stroke-width="1.5"/>
+            <ellipse cx="288.5" cy="27" rx="18" ry="12" fill="#ffb52e" opacity=".25"/><ellipse cx="288.5" cy="25" rx="7" ry="5" fill="#ffd46a"/>
+            <rect x="51" y="43" width="228" height="83" fill="url(#previewGate)" stroke="#344953" stroke-width="2"/>
+            <path d="M58 48V121 M72 48V121 M86 48V121 M100 48V121 M114 48V121 M128 48V121 M142 48V121 M156 48V121 M170 48V121 M184 48V121 M198 48V121 M212 48V121 M226 48V121 M240 48V121 M254 48V121 M268 48V121" stroke="#bdc8cc" stroke-width="8"/>
+            <path d="M58 48V121 M72 48V121 M86 48V121 M100 48V121 M114 48V121 M128 48V121 M142 48V121 M156 48V121 M170 48V121 M184 48V121 M198 48V121 M212 48V121 M226 48V121 M240 48V121 M254 48V121 M268 48V121" stroke="#435963" stroke-width="1.2"/>
+            <path d="M279 43L354 99V126H279Z" fill="#526a75" fill-opacity=".2" stroke="#344953" stroke-width="2.5"/>
+            <g transform="translate(306 94)"><rect x="0" y="0" width="26" height="31" rx="4" fill="#203958" stroke="#718391"/><rect x="4" y="4" width="18" height="6" rx="1" fill="#d9272e"/><text x="13" y="9" text-anchor="middle" font-size="4.5" font-weight="700" fill="#fff">BFT</text><rect x="4" y="18" width="18" height="8" rx="1" fill="#bd202b"/><text x="13" y="24" text-anchor="middle" font-size="4" font-weight="700" fill="#fff">ULTRA</text></g>
+            <circle cx="43" cy="67" r="5" fill="#42c878" stroke="#263b44" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="actions">
+          <button class="main"><ha-icon icon="mdi:gate"></ha-icon>Brama - Otwórz</button>
+          <button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon>Furtka - Otwórz</button>
+        </div>
+        <div class="controls">
+          <button class="pillar"><ha-icon icon="mdi:shield-lock"></ha-icon>Blokada słupka</button>
+          <button class="lock"><ha-icon icon="mdi:lock"></ha-icon>Blokada zamknięcia</button>
+          <button class="light"><ha-icon icon="mdi:lightbulb"></ha-icon>Oświetlenie</button>
+        </div>
+      </ha-card>`;
+  }
   static getConfigElement() { return document.createElement("brama-przesuwna-bft-card-editor"); }
-  static getStubConfig() { return {}; }
+  static getStubConfig() { return { name: "Brama wjazdowa", preview: true }; }
 }
 
 class BramaPrzesuwnaBFTCardEditor extends HTMLElement {
@@ -636,7 +691,7 @@ if (!window.customCards.some(card => card.type === "brama-przesuwna-bft-card")) 
     type: "brama-przesuwna-bft-card",
     name: "Brama przesuwna BFT",
     description: "Karta sterowania bramą i furtką.",
-    preview: false,
+    preview: true,
     getEntitySuggestion: (hass, entityId) => {
       const state = hass?.states?.[entityId];
       const label = state?.attributes?.friendly_name || "";
