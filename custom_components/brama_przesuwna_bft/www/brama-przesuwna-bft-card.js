@@ -206,7 +206,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         // software pillar lock and must never operate P4.
         if (this._entity("pillar_button_lock")) {
           button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
-          for (const event of ["pointerup","pointercancel","pointerleave"]) {
+          for (const event of ["pointerup","pointercancel"]) {
             button.addEventListener(event, e => this._auxUp(e));
           }
         }
