@@ -31,6 +31,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._suppressMainClick = false;
     this._auxHoldTimer = null;
     this._auxHoldFired = false;
+    this._suppressAuxClick = false;
     this._pillarLockState = null;
     this._pendingPillarLockFlash = null;
   }
@@ -144,6 +145,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   // matching the long-press action of the physical wall wicket button (GPIO17).
   _auxDown(event) {
     this._auxHoldFired = false;
+    this._suppressAuxClick = false;
     clearTimeout(this._auxHoldTimer);
     const lockEntity = this._entity("pillar_button_lock");
     if (!lockEntity) return;
@@ -157,6 +159,15 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   }
   _auxUp(event) {
     clearTimeout(this._auxHoldTimer);
+    if (event?.type === "pointerup") {
+      this._suppressAuxClick = true;
+      if (!this._auxHoldFired) {
+        const status = this._state(this._entity("status")) || "";
+        this._press(/otwarta/i.test(status) ? this._entity("main_button") : this._entity("pedestrian_button"));
+      }
+    } else if (event?.type === "pointercancel") {
+      this._auxHoldFired = false;
+    }
     if (event?.currentTarget && event.pointerId !== undefined) {
       try {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -200,8 +211,22 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
           }
         }
         button.addEventListener("click", e => {
-          if (this._auxHoldFired) { this._auxHoldFired = false; e.preventDefault(); return; }
-          this._press(/otwarta/i.test(this._state(this._entity("status")) || "") ? this._entity("main_button") : this._entity("pedestrian_button"));
+          // Pointer taps are handled on pointerup; consume their synthetic click.
+          // Keyboard activation (detail === 0) remains supported.
+          if (e.detail !== 0 && this._suppressAuxClick) {
+            this._suppressAuxClick = false;
+            e.preventDefault();
+            return;
+          }
+          if (this._auxHoldFired) {
+            this._auxHoldFired = false;
+            this._suppressAuxClick = false;
+            e.preventDefault();
+            return;
+          }
+          if (e.detail === 0) this._suppressAuxClick = false;
+          const status = this._state(this._entity("status")) || "";
+          this._press(/otwarta/i.test(status) ? this._entity("main_button") : this._entity("pedestrian_button"));
         });
       }
     }
