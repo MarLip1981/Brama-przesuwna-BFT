@@ -396,7 +396,10 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         button.main{color:#429ee8}
         button.pedestrian{color:#39b982}
         button.lighting{color:#e7b84b}
-        .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+        .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+        .controls button{min-height:36px;padding:7px 5px;border-radius:10px;font-size:11px;line-height:1.15;font-weight:600;gap:4px}
+        .controls button ha-icon{--mdc-icon-size:18px}
+        .controls button span{min-width:0;overflow-wrap:anywhere}
         button.pillar-lock{color:var(--primary-color)}
         button.manual-lock-toggle{color:#ed6565}
         button ha-icon{--mdc-icon-size:28px;flex:0 0 auto}
@@ -475,8 +478,10 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         .scene{width:100%;overflow:hidden;border-radius:12px;background:linear-gradient(180deg,rgba(100,130,145,.10),rgba(30,55,65,.16))}
         svg{display:block;width:100%;height:auto;max-height:142px}
         .actions,.controls{display:grid;gap:7px;margin-top:8px}
-        .actions{grid-template-columns:1fr 1fr}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+        .actions{grid-template-columns:1fr 1fr}.controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
         button{display:flex;min-width:0;min-height:43px;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border:0;border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:11px;line-height:1.2;font-weight:600;text-align:center}
+        .controls button{min-height:34px;padding:5px 3px;border-radius:9px;font-size:9px;line-height:1.1;gap:3px}
+        .controls ha-icon{--mdc-icon-size:15px}
         button.main{color:#429ee8}button.pedestrian{color:#39b982}button.pillar{color:var(--primary-color)}button.lock{color:#ed6565}button.light{color:#e7b84b}
         ha-icon{--mdc-icon-size:19px;flex:0 0 auto}
       </style>
