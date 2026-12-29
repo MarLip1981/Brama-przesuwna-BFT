@@ -48,7 +48,6 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       pedestrian_mode: config.pedestrian_mode || "integration",
       entrance_lighting: config.entrance_lighting || "integration",
       opening_direction: config.opening_direction || "integration",
-      preview: config.preview === true,
     };
     this._render();
   }
@@ -248,11 +247,10 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   _headerUp() { clearTimeout(this._holdTimer); }
   _render() {
     if (!this._config) return;
-    if (this._config.preview) {
+    if (!this._hass) {
       this._renderPreview();
       return;
     }
-    if (!this._hass) return;
     const mode = this._hass.states?.[MODE_ENTITY];
     const positionId = this._entity("position"), statusId = this._entity("status");
     const mainButton = this._entity("main_button"), pedestrianButton = this._entity("pedestrian_button");
@@ -478,7 +476,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         svg{display:block;width:100%;height:auto;max-height:142px}
         .actions,.controls{display:grid;gap:7px;margin-top:8px}
         .actions{grid-template-columns:1fr 1fr}.controls{grid-template-columns:repeat(3,minmax(0,1fr))}
-        button{display:flex;min-width:0;min-height:43px;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border:0;border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:600 11px/1.2 inherit;text-align:center}
+        button{display:flex;min-width:0;min-height:43px;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border:0;border-radius:12px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-size:11px;line-height:1.2;font-weight:600;text-align:center}
         button.main{color:#429ee8}button.pedestrian{color:#39b982}button.pillar{color:var(--primary-color)}button.lock{color:#ed6565}button.light{color:#e7b84b}
         ha-icon{--mdc-icon-size:19px;flex:0 0 auto}
       </style>
@@ -517,7 +515,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       </ha-card>`;
   }
   static getConfigElement() { return document.createElement("brama-przesuwna-bft-card-editor"); }
-  static getStubConfig() { return { name: "Brama wjazdowa", preview: true }; }
+  static getStubConfig() { return { name: "Brama wjazdowa" }; }
 }
 
 class BramaPrzesuwnaBFTCardEditor extends HTMLElement {
