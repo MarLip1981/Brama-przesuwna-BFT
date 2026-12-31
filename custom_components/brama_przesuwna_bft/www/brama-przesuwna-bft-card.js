@@ -327,7 +327,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       (open || wicketOpen) ? "Zamknij bramę" :
       closed ? "Otwórz częściowo" : "Steruj częściowo";
     const auxiliaryMarkup = pedestrianEnabled
-      ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
+      ? `<button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
     const controlsMarkup = (pillarLockAvailable || manualLockAvailable || lightingAvailable)
       ? `<div class="controls" style="grid-template-columns:repeat(${Number(pillarLockAvailable)+Number(manualLockAvailable)+Number(lightingAvailable)},minmax(0,1fr))">${pillarLockAvailable ? `<button class="pillar-lock"><ha-icon icon="mdi:shield-lock"></ha-icon><span>Blokada słupka: ${pillarLockState === "on" ? "WŁ." : pillarLockState === "off" ? "WYŁ." : "BRAK DANYCH"}</span></button>` : ""}${manualLockAvailable ? `<button class="manual-lock-toggle"><ha-icon icon="mdi:lock"></ha-icon><span>Blokada zamknięcia: ${manualLockActive ? "WŁ." : "WYŁ."}</span></button>` : ""}${lightingAvailable ? `<button class="lighting"><ha-icon icon="mdi:lightbulb"></ha-icon><span>Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}</span></button>` : ""}</div>` : "";
     const closing = /zamykanie/i.test(status);
@@ -423,7 +423,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
         button{touch-action:pan-y;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
-        button.pedestrian{color:${wicketOpen || open || moving ? '#429ee8' : '#39b982} }
+        button.pedestrian{color:${wicketOpen || open || moving ? "#429ee8" : "#39b982"}}
         button.lighting{color:#e7b84b}
         .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
         .controls button{min-height:36px;padding:7px 5px;border-radius:10px;font-size:11px;line-height:1.15;font-weight:600;gap:4px}
@@ -539,7 +539,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         </div>
         <div class="actions">
           <button class="main"><ha-icon icon="mdi:gate"></ha-icon>Brama - Otwórz</button>
-          <button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon>Furtka - Otwórz</button>
+          <button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon>Furtka - Otwórz</button>
         </div>
         <div class="controls">
           <button class="pillar"><ha-icon icon="mdi:shield-lock"></ha-icon>Blokada słupka</button>
