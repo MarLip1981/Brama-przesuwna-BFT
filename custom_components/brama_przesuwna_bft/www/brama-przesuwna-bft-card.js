@@ -320,10 +320,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const lightingAvailable = lightingEnabled;
     const actionConfigKey = auxiliaryMode;
     // Labels and actions follow the original YAML card state machine.
-    const mainLabel = moving ? "Brama - Stop" : open ? "Brama - Zamknij" :
-      (closed || wicketOpen) ? "Brama - Otwórz" : "Brama - Steruj";
-    const pedestrianLabel = open ? "Furtka - Zamknij" :
-      wicketOpen ? "Furtka - Otwarta" : "Furtka - Otwórz";
+    const mainLabel = moving ? "Brama - STOP" :
+      (open || wicketOpen) ? "Brama - Zamknij" :
+      closed ? "Brama - Otwórz" : "Brama - Steruj";
+    const pedestrianLabel = moving ? "STOP" :
+      (open || wicketOpen) ? "Zamknij bramę" :
+      closed ? "Otwórz częściowo" : "Steruj częściowo";
     const auxiliaryMarkup = pedestrianEnabled
       ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
     const controlsMarkup = (pillarLockAvailable || manualLockAvailable || lightingAvailable)
@@ -421,7 +423,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
         button{touch-action:pan-y;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
-        button.pedestrian{color:#39b982}
+        button.pedestrian{color:${wicketOpen || open || moving ? '#429ee8' : '#39b982} }
         button.lighting{color:#e7b84b}
         .controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
         .controls button{min-height:36px;padding:7px 5px;border-radius:10px;font-size:11px;line-height:1.15;font-weight:600;gap:4px}
