@@ -1,0 +1,1361 @@
+# ============================================================
+# BRAMA WJAZDOWA — BFT DEIMOS ULTRA BT B 600
+# Sterownik: ESP32 Relay X4 (AC/DC)
+#
+# WYJŚCIA — PRZEKAŹNIKI:
+# GPIO32 — P1: przekaźnik sterujący bramą
+# GPIO33 — P2: przekaźnik sterujący furtką
+# GPIO25 — P3: przekaźnik blokady zamknięcia bramy
+# GPIO26 — P4: przekaźnik oświetlenia wjazdu (sterowany niezależnie od blokady słupka)
+# GPIO19 — dodatkowy moduł przekaźnika 5 V: zielony (wolne miganie)
+# GPIO21 — dodatkowy moduł przekaźnika 5 V: czerwony (szybkie miganie)
+# Moduły 19/21 są aktywne stanem NISKIM. Piny pracują jako OUTPUT_OPEN_DRAIN
+# z inverted: ON = zwarcie do GND (przekaźnik załączony),
+# OFF = pin pływa, a podciąg modułu do 5 V wyłącza przekaźnik.
+# (Przy 3,3 V push-pull moduł nie wyłączał się.) Dla pewnego OFF podczas
+# resetu modułu dodać rezystor ok. 10 kΩ z IN do 5 V.
+#
+# WEJŚCIA:
+# GPIO18 — przycisk ścienny bramy
+# GPIO17 — przycisk ścienny furtki
+# GPIO16 — przycisk chwilowy furtki na słupku, niezależny od GPIO17
+# GPIO15 — sygnał SCA z AUX2 (wcześniej GPIO22 — uszkodzony; GPIO15 to pin strapujący,
+#          styk SCA zwarty do GND przy starcie jest nieszkodliwy, wycisza tylko log bootloadera)
+# GPIO23 — fotokomórka przez optoizolator (pin współdzielony z LED statusu płytki)
+#
+# UWAGA:
+# Przyciski wejściowe pracują jako styki do GND.
+# Nie podłączać do GPIO napięcia z centrali BFT.
+#
+# OBSŁUGA PRZYCISKÓW:
+# Krótkie naciśnięcie — impuls na odpowiedni przekaźnik.
+# Długie naciśnięcie bramy — przełączenie P3.
+# Długie naciśnięcie przycisku ściennego furtki — przełączenie logicznej blokady przycisku słupkowego.
+# Krótki impuls jest wysyłany dopiero po puszczeniu przycisku.
+#
+# Podświetlenie słupka: zielony wolno przez 3 s przy odblokowaniu, czerwony
+# szybko przez 3 s przy blokadzie. Pomarańczowy jest podłączony równolegle
+# do sygnału lampy/ruchu bramy i nie jest sterowany przez ESP.
+# Zmiana logicznej blokady przycisku słupkowego długim przytrzymaniem
+# przycisku ściennego furtki albo przełącznikiem w Home Assistant:
+# blokada = 3 czerwone mignięcia; odblokowanie = 3 wolne zielone mignięcia.
+#
+# TRZY DODATKOWE SENSORY:
+# Przechowują ostatnie rozpoznane zdarzenie przycisku bramy, furtki i słupka,
+# dzięki czemu karta Lovelace może je wyświetlać.
+#
+# SCA (ostateczne źródło prawdy o stanie bramy):
+#      OFF stabilnie = zamknięta (ZAWSZE wymusza "Zamknięta")
+#      ON stabilnie  = otwieranie / otwarta / zatrzymana
+#      miganie       = zamykanie (ZAWSZE, z każdego stanu; także auto-zamknięcie
+#                      po fotokomórce i polecenia z pilota)
+#      ON stale dłużej niż czas przejazdu + 3 s = otwarta
+# Model pozycji (%) służy głównie do wyświetlania i kalibracji czasu przejazdu.
+# ============================================================
+
+substitutions:
+  prog_miganie: "1200"
+  prog_stabilny: "1500"
+  # ms: czas, w którym po własnym impulsie ESP nie koryguje stanu z SCA.
+  # Bez pre-alarmu wystarcza 4 s. Przy włączonym pre-alarmie ustawić:
+  # czas pre-alarmu + ok. 3 s (np. 10000).
+  czas_po_impulsie: "4000"
+  czas_po_stopie: "1500"        # ms: ochrona przed fałszywym miganiem tuż po własnym impulsie
+  czas_dlugi_przycisk: "1500"  # ms: próg długiego przytrzymania
+  # GPIO wolne i niestrapujące w module ESP32-WROOM; potwierdzić pad/wiring.
+  gpio_przycisk_slupka: "16"
+  gpio_podswietlenie_zielone: "19"
+  gpio_podswietlenie_czerwone: "21"
+
+esphome:
+  name: brama-wjazdowa
+  friendly_name: Brama wjazdowa
+
+  project:
+    name: MarLip1981.BramaPrzesuwnaBFT
+    version: "1.6"
+
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            id(czas_przejazdu_number).publish_state(id(czas_przejazdu_s));
+            id(status_bramy).publish_state("Uruchamianie");
+            id(ostatnia_kalibracja_data).publish_state(
+              id(ostatnia_kalibracja_data_zapisana));
+            id(ostatnia_kalibracja_wynik).publish_state(
+              id(ostatnia_kalibracja_wynik_zapisany));
+            if (id(ostatnia_kalibracja_czas_s) >= 0) {
+              id(ostatnia_kalibracja_czas).publish_state(
+                id(ostatnia_kalibracja_czas_s));
+            }
+
+esp32:
+  variant: esp32
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+      minimum_chip_revision: "3.1"
+      sram1_as_iram: false
+
+logger:
+
+# Zapisuje w logu przyczynę ostatniego resetu (np. brownout, OTA, zasilanie).
+debug:
+
+api:
+  encryption:
+    key: !secret brama_wjazdowa__encryption_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  output_power: 18.5dB
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+    - ssid: !secret wifi_backup_ssid
+      password: !secret wifi_backup_pass
+  ap:
+    ssid: "brama-wjazdowa-konfig"
+
+captive_portal:
+
+#web_server:
+#  port: 80
+
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time:
+      # Cotygodniowe uzbrojenie kalibracji.
+      # Pomiar zostanie wykonany przy następnym poprawnym,
+      # pełnym zamknięciu — bez dodatkowego ruchu bramy.
+      - seconds: 0
+        minutes: 0
+        hours: 3
+        days_of_week: MON
+        then:
+          - lambda: |-
+              id(kalibracja_tygodniowa) = true;
+
+globals:
+  # Kierunek: idle / opening / closing
+  - id: kierunek_ruchu
+    type: std::string
+    restore_value: no
+    initial_value: '"idle"'
+
+  # Ostatni kierunek ruchu.
+  - id: ostatni_ruch
+    type: std::string
+    restore_value: no
+    initial_value: '"closing"'
+
+  # Czas pełnego przejazdu w sekundach.
+  - id: czas_przejazdu_s
+    type: int
+    restore_value: yes
+    initial_value: '17'
+
+  # Szacowana pozycja bramy 0–100%.
+  - id: pozycja_bramy
+    type: float
+    restore_value: no
+    initial_value: '0'
+
+  - id: pozycja_zgadywana
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+  - id: start_ok
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+  - id: ostatnia_aktualizacja_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  - id: ostatnia_zmiana_sca_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  - id: poczatek_serii_sca_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  - id: liczba_zboczy_sca
+    type: int
+    restore_value: no
+    initial_value: '0'
+
+  - id: ostatni_impuls_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  - id: poczatek_zamykania_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  - id: pozycja_start_zamykania
+    type: float
+    restore_value: no
+    initial_value: '0'
+
+  - id: fotokomorka_podczas_zamykania
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+  - id: kalibracja_reczna
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+  - id: kalibracja_tygodniowa
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
+
+  # Trwała diagnostyka ostatniej zakończonej kalibracji.
+  - id: ostatnia_kalibracja_data_zapisana
+    type: std::string
+    restore_value: yes
+    initial_value: '"Brak danych"'
+
+  - id: ostatnia_kalibracja_wynik_zapisany
+    type: std::string
+    restore_value: yes
+    initial_value: '"Brak zakończonej kalibracji"'
+
+  - id: ostatnia_kalibracja_czas_s
+    type: int
+    restore_value: yes
+    initial_value: '-1'
+
+  # Początek naciśnięcia przycisku bramy.
+  - id: przycisk_bramy_start_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  # Informacja, czy długie przytrzymanie bramy
+  # zostało już obsłużone.
+  - id: przycisk_bramy_dlugie
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+  # Początek naciśnięcia przycisku furtki.
+  - id: przycisk_furtki_start_ms
+    type: unsigned long
+    restore_value: no
+    initial_value: '0'
+
+  # Informacja, czy długie przytrzymanie furtki
+  # zostało już obsłużone.
+  - id: przycisk_furtki_dlugie
+    type: bool
+    restore_value: no
+    initial_value: 'false'
+
+# ============================================================
+# CZAS PRZEJAZDU — EDYCJA W HOME ASSISTANT
+# ============================================================
+
+number:
+  - platform: template
+    name: "Czas przejazdu bramy"
+    id: czas_przejazdu_number
+    icon: "mdi:timer-edit"
+    unit_of_measurement: "s"
+    min_value: 5
+    max_value: 60
+    step: 1
+    optimistic: true
+    initial_value: 17
+    set_action:
+      - lambda: |-
+          id(czas_przejazdu_s) = (int)x;
+
+# ============================================================
+# PRZEKAŹNIKI
+# ============================================================
+
+switch:
+  - platform: gpio
+    id: switch_gpio_1
+    name: "Brama — przekaźnik"
+    pin: 32
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    id: switch_gpio_2
+    name: "Furtka — przekaźnik"
+    pin: 33
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  # P3 — przełącznik blokady zamknięcia.
+  # Długi przycisk bramy przełącza ten sam stan,
+  # który można zmienić ręcznie w Home Assistant.
+  - platform: gpio
+    id: switch_gpio_3
+    name: "Blokada zamknięcia"
+    pin: 25
+    restore_mode: ALWAYS_OFF
+
+  # Blokada przycisku słupkowego jest stanem logicznym — nie steruje przekaźnikiem.
+  # Jej zmiana zachowuje dotychczasowe potwierdzenie kolorami słupka.
+  - platform: template
+    id: switch_blokada_slupka
+    name: "Blokada przycisku furtki na słupku"
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - script.stop: migaj_zielonym
+      - script.stop: migaj_czerwonym
+      - switch.turn_off: podswietlenie_zielone
+      - switch.turn_off: podswietlenie_czerwone
+      - script.execute: migaj_czerwonym_potwierdzenie
+    on_turn_off:
+      - script.stop: migaj_zielonym
+      - script.stop: migaj_czerwonym
+      - switch.turn_off: podswietlenie_zielone
+      - switch.turn_off: podswietlenie_czerwone
+      - script.execute: migaj_zielonym
+
+  # Moduły przekaźników 5 V aktywne stanem NISKIM.
+  # OUTPUT_OPEN_DRAIN + inverted: OFF = pin pływa (moduł wyłączony),
+  # ON = pin zwarty do GND (moduł załączony).
+  - platform: gpio
+    id: podswietlenie_zielone
+    pin:
+      number: ${gpio_podswietlenie_zielone}
+      mode: OUTPUT_OPEN_DRAIN
+      inverted: true
+    internal: true
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    id: podswietlenie_czerwone
+    pin:
+      number: ${gpio_podswietlenie_czerwone}
+      mode: OUTPUT_OPEN_DRAIN
+      inverted: true
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+output:
+  - platform: gpio
+    id: oswietlenie_wjazdu_output
+    pin: 26
+
+light:
+  - platform: binary
+    id: light_oswietlenie_wjazdu
+    name: "Oświetlenie wjazdu"
+    output: oswietlenie_wjazdu_output
+    restore_mode: ALWAYS_OFF
+
+# ============================================================
+# POLECENIA I OBSŁUGA PRZYCISKÓW
+# ============================================================
+
+script:
+
+  # ----------------------------------------------------------
+  # Długie przytrzymanie przycisku bramy.
+  #
+  # Po osiągnięciu progu 1,5 s przełącza P3.
+  # Nie wysyła impulsu do centrali BFT.
+  # Publikuje zdarzenie dla karty Lovelace.
+  # ----------------------------------------------------------
+  - id: dlugie_przytrzymanie_bramy
+    mode: restart
+    then:
+      - delay: ${czas_dlugi_przycisk}ms
+      - if:
+          condition:
+            lambda: |-
+              return id(przycisk_bramy).state &&
+                     !id(przycisk_bramy_dlugie);
+          then:
+            - lambda: |-
+                id(przycisk_bramy_dlugie) = true;
+            - switch.toggle: switch_gpio_3
+            - text_sensor.template.publish:
+                id: ostatnie_nacisniecie_bramy
+                state: "Długie przytrzymanie"
+            - lambda: |-
+                ESP_LOGI("przyciski",
+                  "Długie przytrzymanie przycisku bramy -> przełączenie P3");
+
+  # ----------------------------------------------------------
+  # Długie przytrzymanie przycisku furtki.
+  #
+  # Po osiągnięciu progu 1,5 s przełącza logiczną blokadę przycisku słupkowego.
+  # Nie wysyła impulsu do centrali BFT.
+  # Publikuje zdarzenie dla karty Lovelace.
+  # ----------------------------------------------------------
+  - id: dlugie_przytrzymanie_furtki
+    mode: restart
+    then:
+      - delay: ${czas_dlugi_przycisk}ms
+      - if:
+          condition:
+            lambda: |-
+              return id(przycisk_furtki).state &&
+                     !id(przycisk_furtki_dlugie);
+          then:
+            - lambda: |-
+                id(przycisk_furtki_dlugie) = true;
+            - switch.toggle: switch_blokada_slupka
+            - text_sensor.template.publish:
+                id: ostatnie_nacisniecie_furtki
+                state: "Długie przytrzymanie"
+            - lambda: |-
+                ESP_LOGI("przyciski",
+                  "Długie przytrzymanie przycisku furtki -> przełączenie blokady słupka");
+
+  - id: migaj_zielonym
+    mode: restart
+    then:
+      - repeat:
+          count: 3
+          then:
+            - switch.turn_on: podswietlenie_zielone
+            - delay: 500ms
+            - switch.turn_off: podswietlenie_zielone
+            - delay: 500ms
+  - id: migaj_czerwonym
+    mode: restart
+    then:
+      - repeat:
+          count: 10
+          then:
+            - switch.turn_on: podswietlenie_czerwone
+            - delay: 150ms
+            - switch.turn_off: podswietlenie_czerwone
+            - delay: 150ms
+  # Potwierdzenie włączenia blokady: dokładnie 3 szybkie czerwone mignięcia.
+  - id: migaj_czerwonym_potwierdzenie
+    mode: restart
+    then:
+      - repeat:
+          count: 3
+          then:
+            - switch.turn_on: podswietlenie_czerwone
+            - delay: 150ms
+            - switch.turn_off: podswietlenie_czerwone
+            - delay: 150ms
+
+  # ----------------------------------------------------------
+  # Jedno polecenie = aktualizacja modelu + impuls.
+  # Impuls jest wysyłany także podczas ruchu — wtedy to STOP.
+  # ----------------------------------------------------------
+  - id: komenda
+    mode: single
+    parameters:
+      furtka: bool
+    then:
+      # Zabezpieczenie: żadne polecenie (przycisk, HA, zdarzenie startowe)
+      # nie może wysłać impulsu do centrali w pierwszych 5 s po starcie ESP.
+      - if:
+          condition:
+            lambda: 'return millis() < 5000;'
+          then:
+            - lambda: |-
+                ESP_LOGW("brama",
+                  "Polecenie zignorowane: za wcześnie po starcie");
+            - script.stop: komenda
+      - lambda: |-
+          const unsigned long now = millis();
+          id(ostatni_impuls_ms) = now;
+          id(fotokomorka_podczas_zamykania) = false;
+
+          if (id(kierunek_ruchu) == "opening" ||
+              id(kierunek_ruchu) == "closing") {
+            id(ostatni_ruch) = id(kierunek_ruchu);
+            id(kierunek_ruchu) = "idle";
+            id(kalibracja_reczna) = false;
+            id(status_bramy).publish_state("Zatrzymana");
+            ESP_LOGI("brama", "Kliknięto %s -> STOP",
+                     furtka ? "FURTKĘ" : "BRAMĘ");
+          } else {
+            const float pos = id(pozycja_bramy);
+            bool otwieraj;
+
+            if (pos <= 5.0f) {
+              otwieraj = true;
+            } else if (pos >= 95.0f) {
+              otwieraj = false;
+            } else {
+              otwieraj = (id(ostatni_ruch) == "closing");
+            }
+
+            if (otwieraj) {
+              id(kierunek_ruchu) = "opening";
+              id(ostatni_ruch) = "opening";
+              id(ostatnia_aktualizacja_ms) = now;
+
+              if (furtka) {
+                id(pozycja_zgadywana) = true;
+              }
+
+              id(status_bramy).publish_state("Otwieranie");
+              ESP_LOGI("brama", "Kliknięto %s -> OTWIERANIE",
+                       furtka ? "FURTKĘ" : "BRAMĘ");
+            } else {
+              id(kierunek_ruchu) = "closing";
+              id(ostatni_ruch) = "closing";
+              id(pozycja_start_zamykania) = pos;
+              id(poczatek_zamykania_ms) = now;
+              id(ostatnia_aktualizacja_ms) = now;
+              id(status_bramy).publish_state("Zamykanie");
+              ESP_LOGI("brama", "Kliknięto %s -> ZAMYKANIE",
+                       furtka ? "FURTKĘ" : "BRAMĘ");
+            }
+          }
+
+      - if:
+          condition:
+            lambda: 'return furtka;'
+          then:
+            - switch.turn_on: switch_gpio_2
+            - delay: 500ms
+            - switch.turn_off: switch_gpio_2
+          else:
+            - switch.turn_on: switch_gpio_1
+            - delay: 500ms
+            - switch.turn_off: switch_gpio_1
+
+  # ----------------------------------------------------------
+  # Sterowanie z encji "cover" w Home Assistant.
+  #
+  # Centrala BFT pracuje krok po kroku (jeden impuls = następny krok),
+  # więc polecenia z HA tłumaczymy na właściwą liczbę impulsów:
+  #   - brama jedzie w przeciwnym kierunku -> STOP, pauza, impuls w nową stronę
+  #   - brama stoi i impuls pojedzie w żądaną stronę -> jeden impuls
+  #   - brama już jest / jedzie w żądaną stronę -> nic
+  # ----------------------------------------------------------
+  - id: cover_otworz
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return id(kierunek_ruchu) == "closing";'
+          then:
+            - script.execute:
+                id: komenda
+                furtka: false
+            - script.wait: komenda
+            - delay: 1500ms
+            - script.execute:
+                id: komenda
+                furtka: false
+          else:
+            - if:
+                condition:
+                  lambda: |-
+                    return id(kierunek_ruchu) == "idle" &&
+                           (id(pozycja_bramy) <= 5.0f ||
+                            (id(pozycja_bramy) < 95.0f &&
+                             id(ostatni_ruch) == "closing"));
+                then:
+                  - script.execute:
+                      id: komenda
+                      furtka: false
+
+  - id: cover_zamknij
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return id(kierunek_ruchu) == "opening";'
+          then:
+            - script.execute:
+                id: komenda
+                furtka: false
+            - script.wait: komenda
+            - delay: 1500ms
+            - script.execute:
+                id: komenda
+                furtka: false
+          else:
+            - if:
+                condition:
+                  lambda: |-
+                    return id(kierunek_ruchu) == "idle" &&
+                           (id(pozycja_bramy) >= 95.0f ||
+                            (id(pozycja_bramy) > 5.0f &&
+                             id(ostatni_ruch) == "opening"));
+                then:
+                  - script.execute:
+                      id: komenda
+                      furtka: false
+                else:
+                  - if:
+                      condition:
+                        lambda: |-
+                          return id(kierunek_ruchu) == "idle" &&
+                                 id(pozycja_bramy) > 5.0f;
+                      then:
+                        # Zatrzymana w trakcie zamykania: kolejny impuls ją otworzy.
+                        - lambda: |-
+                            ESP_LOGW("brama",
+                              "Zamknij: brama stoi po zatrzymaniu zamykania - "
+                              "następny impuls ją otworzy, polecenie pominięte");
+
+  - id: cover_stop
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return id(kierunek_ruchu) != "idle";'
+          then:
+            - script.execute:
+                id: komenda
+                furtka: false
+
+  # Ręczna kalibracja czasu zamykania.
+  - id: kalibracja_reczna_start
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: 'return id(kierunek_ruchu) == "idle" && id(pozycja_bramy) <= 5.0f;'
+          then:
+            - lambda: |-
+                id(kalibracja_reczna) = true;
+                id(pozycja_zgadywana) = false;
+            - script.execute:
+                id: komenda
+                furtka: false
+            - delay: !lambda 'return (id(czas_przejazdu_s) + 4) * 1000;'
+            - if:
+                condition:
+                  lambda: 'return id(kierunek_ruchu) == "idle" && id(pozycja_bramy) >= 95.0f;'
+                then:
+                  - script.execute:
+                      id: komenda
+                      furtka: false
+                else:
+                  - lambda: |-
+                      id(kalibracja_reczna) = false;
+          else:
+            - if:
+                condition:
+                  lambda: 'return id(kierunek_ruchu) == "idle" && id(pozycja_bramy) >= 95.0f;'
+                then:
+                  - lambda: |-
+                      id(kalibracja_reczna) = true;
+                      id(pozycja_zgadywana) = false;
+                  - script.execute:
+                      id: komenda
+                      furtka: false
+                else:
+                  - lambda: |-
+                      id(status_bramy).publish_state(
+                        "Kalibracja: brama musi być w pełni zamknięta lub otwarta"
+                      );
+
+# ============================================================
+# WEJŚCIA PRZYCISKÓW — GPIO18, GPIO17 I PRZYCISK SŁUPKA
+# ============================================================
+
+binary_sensor:
+
+  # ----------------------------------------------------------
+  # PRZYCISK BRAMY — GPIO18
+  #
+  # Krótkie naciśnięcie:
+  #   po puszczeniu wysyła impuls P1.
+  #
+  # Długie naciśnięcie:
+  #   po 1,5 s przełącza P3.
+  #
+  # Filtr 30 ms eliminuje drgania styków.
+  # ----------------------------------------------------------
+  - platform: gpio
+    id: przycisk_bramy
+    name: "Przycisk fizyczny bramy"
+    pin:
+      number: 18
+      mode: INPUT_PULLUP
+      inverted: true
+    internal: true
+    filters:
+      # 100 ms: odfiltrowuje krótkie zakłócenia na długim przewodzie przycisku.
+      - delayed_on: 100ms
+      - delayed_off: 30ms
+
+    on_press:
+      - lambda: |-
+          id(przycisk_bramy_start_ms) = millis();
+          id(przycisk_bramy_dlugie) = false;
+      - script.execute: dlugie_przytrzymanie_bramy
+
+    on_release:
+      - script.stop: dlugie_przytrzymanie_bramy
+      - lambda: |-
+          // Ignoruj fałszywe "puszczenie" zaraz po starcie ESP.
+          if (millis() < 5000) return;
+          const unsigned long czas =
+            millis() - id(przycisk_bramy_start_ms);
+
+          if (czas < ${czas_dlugi_przycisk} &&
+              !id(przycisk_bramy_dlugie)) {
+            ESP_LOGI("przyciski",
+              "Krótkie naciśnięcie przycisku bramy");
+            id(ostatnie_nacisniecie_bramy).publish_state(
+              "Krótkie naciśnięcie");
+            id(komenda).execute(false);
+          } else if (!id(przycisk_bramy_dlugie)) {
+            // Zabezpieczenie na wypadek zwolnienia przycisku
+            // dokładnie w chwili osiągnięcia progu.
+            id(przycisk_bramy_dlugie) = true;
+            id(switch_gpio_3).toggle();
+            id(ostatnie_nacisniecie_bramy).publish_state(
+              "Długie przytrzymanie");
+            ESP_LOGI("przyciski",
+              "Długie naciśnięcie przycisku bramy -> P3");
+          }
+
+  # ----------------------------------------------------------
+  # PRZYCISK FURTKI — GPIO17
+  #
+  # Krótkie naciśnięcie:
+  #   po puszczeniu wysyła impuls P2.
+  #
+  # Długie naciśnięcie:
+  #   po 1,5 s przełącza logiczną blokadę przycisku słupkowego.
+  #
+  # P4 jest oświetleniem wjazdu; blokada przycisku słupkowego nie używa przekaźnika.
+  # ----------------------------------------------------------
+  - platform: gpio
+    id: przycisk_furtki
+    name: "Przycisk fizyczny furtki"
+    pin:
+      number: 17
+      mode: INPUT_PULLUP
+      inverted: true
+    internal: true
+    filters:
+      # 100 ms: odfiltrowuje krótkie zakłócenia na długim przewodzie przycisku.
+      - delayed_on: 100ms
+      - delayed_off: 30ms
+
+    on_press:
+      - lambda: |-
+          id(przycisk_furtki_start_ms) = millis();
+          id(przycisk_furtki_dlugie) = false;
+      - script.execute: dlugie_przytrzymanie_furtki
+
+    on_release:
+      - script.stop: dlugie_przytrzymanie_furtki
+      - lambda: |-
+          // Ignoruj fałszywe "puszczenie" zaraz po starcie ESP.
+          if (millis() < 5000) return;
+          const unsigned long czas =
+            millis() - id(przycisk_furtki_start_ms);
+
+          if (czas < ${czas_dlugi_przycisk} &&
+              !id(przycisk_furtki_dlugie)) {
+            ESP_LOGI("przyciski",
+              "Krótkie naciśnięcie przycisku furtki");
+            id(ostatnie_nacisniecie_furtki).publish_state(
+              "Krótkie naciśnięcie");
+            id(komenda).execute(true);
+          } else if (!id(przycisk_furtki_dlugie)) {
+            // Zabezpieczenie na wypadek zwolnienia przycisku
+            // dokładnie w chwili osiągnięcia progu.
+            id(przycisk_furtki_dlugie) = true;
+            id(switch_blokada_slupka).toggle();
+            id(ostatnie_nacisniecie_furtki).publish_state(
+              "Długie przytrzymanie");
+            ESP_LOGI("przyciski",
+              "Długie naciśnięcie przycisku furtki -> blokada słupka");
+          }
+
+  # Osobny przycisk słupkowy wykonuje polecenie furtki tylko wtedy, gdy blokada
+  # jest wyłączona. Przy włączonej blokadzie sygnalizuje czerwonym i nie wysyła impulsu.
+  - platform: gpio
+    id: przycisk_furtki_slupka
+    name: "Przycisk furtki na słupku"
+    pin:
+      number: ${gpio_przycisk_slupka}
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on: 30ms
+      - delayed_off: 30ms
+    on_press:
+      - if:
+          condition:
+            switch.is_on: switch_blokada_slupka
+          then:
+            - script.execute: migaj_czerwonym
+          else:
+            - script.execute: migaj_zielonym
+    on_release:
+      - if:
+          condition:
+            and:
+              # Ignoruj fałszywe "puszczenie" przycisku zaraz po starcie ESP.
+              - lambda: 'return millis() > 5000;'
+              - switch.is_off: switch_blokada_slupka
+          then:
+            - script.execute:
+                id: komenda
+                furtka: true
+            - text_sensor.template.publish:
+                id: ostatnie_nacisniecie_slupka
+                state: "Krótkie naciśnięcie — impuls furtki"
+          else:
+            - text_sensor.template.publish:
+                id: ostatnie_nacisniecie_slupka
+                state: "Krótkie naciśnięcie — zablokowany"
+
+  # ----------------------------------------------------------
+  # SCA — GPIO22
+  # Tymczasowo widoczny w HA (diagnostyka). Po naprawie można
+  # przywrócić "internal: true".
+  # ----------------------------------------------------------
+  - platform: gpio
+    id: stan_aux_sca
+    name: "SCA — stan surowy"
+    pin:
+      number: 15
+      mode: INPUT_PULLUP
+      # SCA to bezpotencjałowy styk między GND a GPIO15 (pull-up).
+      # (GPIO22 na tej płytce okazał się uszkodzony — max 2,74 V, stąd przeniesienie.)
+      #   styk rozwarty (brama zamknięta)  -> pin HIGH -> z inverted: true = OFF
+      #   styk zwarty (otwarta/otwieranie) -> pin LOW  -> z inverted: true = ON
+      # Jeśli zamknięta brama daje ON, pin jest na stałe LOW (zwarcie/złe podłączenie),
+      # a nie błąd polaryzacji. Nie "naprawiać" tego przez inverted: false.
+      inverted: true
+    filters:
+      - delayed_on: 80ms
+      - delayed_off: 80ms
+
+    on_state:
+      - lambda: |-
+          const unsigned long now = millis();
+          if (id(liczba_zboczy_sca) == 0 ||
+              (now - id(ostatnia_zmiana_sca_ms)) > ${prog_miganie}) {
+            id(liczba_zboczy_sca) = 1;
+            id(poczatek_serii_sca_ms) = now;
+          } else {
+            id(liczba_zboczy_sca)++;
+          }
+          id(ostatnia_zmiana_sca_ms) = now;
+
+  # ----------------------------------------------------------
+  # FOTOKOMÓRKA — GPIO23
+  # ----------------------------------------------------------
+  - platform: gpio
+    id: foto_state
+    name: "Fotokomórka — przeszkoda"
+    pin:
+      number: 23
+      mode: INPUT_PULLUP
+      inverted: true
+    device_class: safety
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 100ms
+
+    on_press:
+      - lambda: |-
+          if (id(kierunek_ruchu) == "closing") {
+            id(fotokomorka_podczas_zamykania) = true;
+          }
+
+  # Diagnostyka połączenia z Home Assistantem.
+  - platform: status
+    name: "Status połączenia bramy"
+
+
+# ============================================================
+# GŁÓWNY MODEL RUCHU I POZYCJI
+# ============================================================
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          const unsigned long now = millis();
+
+          if (id(ostatnia_aktualizacja_ms) == 0) {
+            id(ostatnia_aktualizacja_ms) = now;
+          }
+
+          unsigned long dt = now - id(ostatnia_aktualizacja_ms);
+          id(ostatnia_aktualizacja_ms) = now;
+
+          if (dt > 1000) {
+            dt = 1000;
+          }
+
+          int czas_s = id(czas_przejazdu_s);
+          if (czas_s < 5 || czas_s > 60) {
+            czas_s = 17;
+          }
+
+          const float krok =
+            (100.0f * (float)dt) / ((float)czas_s * 1000.0f);
+
+          // ---- Stan sygnału SCA ----
+          const bool sca = id(stan_aux_sca).state;
+          const unsigned long od_zbocza =
+            now - id(ostatnia_zmiana_sca_ms);
+
+          const bool miga =
+            id(liczba_zboczy_sca) >= 2 &&
+            od_zbocza < ${prog_miganie};
+
+          const bool stabilny =
+            od_zbocza >= ${prog_stabilny};
+
+          // Długa blokada (4 s) — tylko dla korekt 3a/3b/3c.
+          const bool po_impulsie =
+            id(ostatni_impuls_ms) != 0 &&
+            (now - id(ostatni_impuls_ms)) < ${czas_po_impulsie};
+
+          // Krótka ochrona (1,5 s) — dla wykrywania migania.
+          // Miganie SCA ma pierwszeństwo, bo brama może zacząć zamykać
+          // sama (auto-zamknięcie po fotokomórce, pilot).
+          const bool po_stopie =
+            id(ostatni_impuls_ms) != 0 &&
+            (now - id(ostatni_impuls_ms)) < ${czas_po_stopie};
+
+          // ---- Start po uruchomieniu ESP ----
+          if (now < 3000) {
+            return;
+          }
+
+          if (!id(start_ok)) {
+            id(start_ok) = true;
+            id(kierunek_ruchu) = "idle";
+
+            if (sca) {
+              id(pozycja_bramy) = 100.0f;
+              id(pozycja_zgadywana) = true;
+              id(status_bramy).publish_state(
+                "Otwarta (stan po restarcie)");
+            } else {
+              id(pozycja_bramy) = 0.0f;
+              id(pozycja_zgadywana) = false;
+              id(status_bramy).publish_state("Zamknięta");
+            }
+            return;
+          }
+
+          // ---- 1. Miganie SCA = zamykanie (zawsze) ----
+          if (!po_stopie &&
+              miga &&
+              id(kierunek_ruchu) != "closing") {
+
+            if (id(pozycja_bramy) <= 5.0f) {
+              id(pozycja_bramy) = 100.0f;
+              id(pozycja_zgadywana) = true;
+            }
+
+            id(kierunek_ruchu) = "closing";
+            id(ostatni_ruch) = "closing";
+            id(pozycja_start_zamykania) = id(pozycja_bramy);
+            id(poczatek_zamykania_ms) =
+              id(poczatek_serii_sca_ms);
+
+            id(fotokomorka_podczas_zamykania) = false;
+            id(ostatnia_aktualizacja_ms) = now;
+
+            id(status_bramy).publish_state("Zamykanie");
+
+            ESP_LOGI("brama",
+              "SCA miga -> zamykanie (pozycja %.0f%%)",
+              id(pozycja_bramy));
+          }
+
+          // ---- 2. Szacowanie pozycji ----
+          if (id(kierunek_ruchu) == "opening") {
+            id(pozycja_bramy) += krok;
+
+            if (id(pozycja_bramy) >= 100.0f) {
+              id(pozycja_bramy) = 100.0f;
+              id(kierunek_ruchu) = "idle";
+              id(status_bramy).publish_state("Otwarta");
+            }
+
+          } else if (id(kierunek_ruchu) == "closing") {
+            id(pozycja_bramy) -= krok;
+
+            if (id(pozycja_bramy) < 0.0f) {
+              id(pozycja_bramy) = 0.0f;
+            }
+          }
+
+          // ---- Strażnik: SCA stale ON dłużej niż czas przejazdu + 3 s = otwarta ----
+          {
+            const bool status_otwarta =
+              id(status_bramy).state.rfind("Otwarta", 0) == 0;
+
+            if (sca &&
+                id(kierunek_ruchu) != "closing" &&
+                od_zbocza > (unsigned long)((czas_s + 3) * 1000) &&
+                (id(pozycja_bramy) < 100.0f || !status_otwarta)) {
+              id(kierunek_ruchu) = "idle";
+              id(pozycja_bramy) = 100.0f;
+              id(pozycja_zgadywana) = true;
+              id(status_bramy).publish_state("Otwarta");
+              ESP_LOGI("brama",
+                "SCA stale ON ponad czas przejazdu -> Otwarta");
+            }
+          }
+
+          // Tuż po własnym poleceniu SCA może jeszcze nie nadążać.
+          if (po_impulsie) {
+            return;
+          }
+
+          // ---- 3. Korekty na podstawie stabilnego SCA ----
+
+          // 3a. SCA stabilnie OFF = brama zamknięta (TWARDA REGUŁA).
+          // Wykonuje się, gdy model albo tekst statusu mówią coś innego niż "Zamknięta".
+          if (!sca && stabilny) {
+            const bool status_zamknieta =
+              id(status_bramy).state.rfind("Zamknięta", 0) == 0;
+
+            if (id(kierunek_ruchu) != "idle" ||
+                id(pozycja_bramy) > 0.0f ||
+                !status_zamknieta) {
+
+              if (id(kierunek_ruchu) == "closing") {
+                const unsigned long dlugosc =
+                  id(ostatnia_zmiana_sca_ms) -
+                  id(poczatek_serii_sca_ms);
+
+                const int zmierzony =
+                  (int)((dlugosc + 500UL) / 1000UL);
+
+                const bool pomiar_ok =
+                  id(pozycja_start_zamykania) >= 90.0f &&
+                  !id(pozycja_zgadywana) &&
+                  !id(fotokomorka_podczas_zamykania) &&
+                  id(poczatek_serii_sca_ms) >=
+                    id(poczatek_zamykania_ms) &&
+                  id(liczba_zboczy_sca) >= 4 &&
+                  zmierzony >= 5 &&
+                  zmierzony <= 60;
+
+                const bool zamowiona =
+                  id(kalibracja_reczna) ||
+                  id(kalibracja_tygodniowa);
+
+                const float tol =
+                  fmaxf(3.0f,
+                    0.3f * (float)id(czas_przejazdu_s));
+
+                const bool rozsadny =
+                  id(kalibracja_reczna) ||
+                  fabsf((float)zmierzony -
+                    (float)id(czas_przejazdu_s)) <= tol;
+
+                if (zamowiona && pomiar_ok && rozsadny) {
+                  id(czas_przejazdu_s) = zmierzony;
+                  id(czas_przejazdu_number).publish_state(
+                    zmierzony);
+
+                  auto teraz = id(ha_time).now();
+                  if (teraz.is_valid()) {
+                    id(ostatnia_kalibracja_data_zapisana) =
+                      teraz.strftime("%Y-%m-%d %H:%M:%S");
+                  } else {
+                    id(ostatnia_kalibracja_data_zapisana) =
+                      "Czas HA niedostępny";
+                  }
+                  id(ostatnia_kalibracja_wynik_zapisany) =
+                    "Sukces";
+                  id(ostatnia_kalibracja_czas_s) = zmierzony;
+                  id(ostatnia_kalibracja_data).publish_state(
+                    id(ostatnia_kalibracja_data_zapisana));
+                  id(ostatnia_kalibracja_wynik).publish_state(
+                    id(ostatnia_kalibracja_wynik_zapisany));
+                  id(ostatnia_kalibracja_czas).publish_state(
+                    zmierzony);
+
+                  id(status_bramy).publish_state(
+                    "Zamknięta — kalibracja: " +
+                    std::to_string(zmierzony) + " s");
+
+                  id(kalibracja_reczna) = false;
+                  id(kalibracja_tygodniowa) = false;
+
+                } else {
+                  if (zamowiona) {
+                    id(ostatnia_kalibracja_wynik_zapisany) =
+                      "Nieudana — pomiar odrzucony";
+                    id(ostatnia_kalibracja_wynik).publish_state(
+                      id(ostatnia_kalibracja_wynik_zapisany));
+                  }
+                  id(status_bramy).publish_state("Zamknięta");
+                  id(kalibracja_reczna) = false;
+                }
+
+                ESP_LOGI("brama",
+                  "Zamknięta, zmierzony czas: %d s (pomiar_ok=%d)",
+                  zmierzony, (int)pomiar_ok);
+
+              } else {
+                id(status_bramy).publish_state("Zamknięta");
+                ESP_LOGI("brama",
+                  "SCA stabilnie OFF -> wymuszone Zamknięta");
+              }
+
+              id(pozycja_bramy) = 0.0f;
+              id(pozycja_zgadywana) = false;
+              id(kierunek_ruchu) = "idle";
+              id(ostatni_ruch) = "closing";
+              id(fotokomorka_podczas_zamykania) = false;
+            }
+          }
+
+          // 3b. SCA stabilnie ON.
+          else if (sca && stabilny) {
+            if (id(kierunek_ruchu) == "closing") {
+
+              if (id(fotokomorka_podczas_zamykania)) {
+                id(kierunek_ruchu) = "opening";
+                id(ostatni_ruch) = "opening";
+                id(ostatnia_aktualizacja_ms) = now;
+
+                id(fotokomorka_podczas_zamykania) = false;
+                id(kalibracja_reczna) = false;
+
+                id(status_bramy).publish_state(
+                  "Otwieranie — cofnięcie po fotokomórce");
+
+                ESP_LOGI("brama",
+                  "Cofnięcie po fotokomórce");
+
+              } else {
+                id(kierunek_ruchu) = "idle";
+                id(ostatni_ruch) = "closing";
+                id(kalibracja_reczna) = false;
+
+                id(status_bramy).publish_state("Zatrzymana");
+
+                ESP_LOGI("brama",
+                  "Zamykanie przerwane (SCA stale ON)");
+              }
+
+            } else if (id(kierunek_ruchu) == "idle" &&
+                       id(pozycja_bramy) <= 5.0f) {
+
+              id(pozycja_bramy) = 100.0f;
+              id(pozycja_zgadywana) = true;
+              id(status_bramy).publish_state("Otwarta");
+            }
+          }
+
+          // 3c. Pierwsze zbocze SCA przy zamkniętej bramie
+          // może oznaczać rozpoczęcie otwierania pilotem.
+          else if (sca &&
+                   !miga &&
+                   id(liczba_zboczy_sca) == 1 &&
+                   id(kierunek_ruchu) == "idle" &&
+                   id(pozycja_bramy) <= 5.0f) {
+
+            id(kierunek_ruchu) = "opening";
+            id(ostatni_ruch) = "opening";
+            id(ostatnia_aktualizacja_ms) = now;
+            id(status_bramy).publish_state("Otwieranie");
+          }
+
+  # Publikacja stanu i kierunku ruchu do encji cover w HA.
+  # Wysyła tylko przy zmianie (bez zapisu do flash).
+  - interval: 500ms
+    then:
+      - lambda: |-
+          if (!id(start_ok)) return;
+
+          static float ost_poz = -1.0f;
+          static int ost_op = -1;
+
+          cover::CoverOperation op = cover::COVER_OPERATION_IDLE;
+          if (id(kierunek_ruchu) == "opening") {
+            op = cover::COVER_OPERATION_OPENING;
+          } else if (id(kierunek_ruchu) == "closing") {
+            op = cover::COVER_OPERATION_CLOSING;
+          }
+
+          // Zamknięta tylko, gdy stoi przy pozycji 0. W każdym innym
+          // przypadku (otwarta, zatrzymana w połowie, w ruchu) = "otwarta".
+          const bool zamknieta =
+            id(kierunek_ruchu) == "idle" &&
+            id(pozycja_bramy) <= 5.0f;
+          const float poz =
+            zamknieta ? cover::COVER_CLOSED : cover::COVER_OPEN;
+
+          if (poz != ost_poz || (int)op != ost_op) {
+            ost_poz = poz;
+            ost_op = (int)op;
+            id(brama_cover).position = poz;
+            id(brama_cover).current_operation = op;
+            id(brama_cover).publish_state(false);
+          }
+
+# ============================================================
+# BRAMA JAKO ENCJA COVER (HA: otwarta / zamknięta / otwiera / zamyka)
+# ============================================================
+
+cover:
+  - platform: template
+    name: "Brama"
+    id: brama_cover
+    device_class: gate
+    has_position: false
+    optimistic: false
+    open_action:
+      - script.execute: cover_otworz
+    close_action:
+      - script.execute: cover_zamknij
+    stop_action:
+      - script.execute: cover_stop
+
+# ============================================================
+# PRZYCISKI W HOME ASSISTANT
+# ============================================================
+
+button:
+  - platform: template
+    name: "Otwórz - Zamknij bramę"
+    icon: "mdi:gate"
+    on_press:
+      - script.execute:
+          id: komenda
+          furtka: false
+
+  - platform: template
+    name: "Otwórz jako furtkę"
+    icon: "mdi:door"
+    on_press:
+      - script.execute:
+          id: komenda
+          furtka: true
+
+  - platform: template
+    name: "Kalibruj czas zamykania"
+    icon: "mdi:tune-variant"
+    on_press:
+      - script.execute: kalibracja_reczna_start
+
+  - platform: restart
+    name: "Restart ESP32 — brama wjazdowa"
+    icon: "mdi:restart"
+
+# ============================================================
+# STATUS I POZYCJA
+# ============================================================
+
+text_sensor:
+
+  # Ostatnie rozpoznane zdarzenie fizycznego przycisku bramy.
+  # Karta Lovelace odczytuje tę encję i pokazuje typ naciśnięcia.
+  - platform: template
+    name: "Ostatnie naciśnięcie przycisku bramy"
+    id: ostatnie_nacisniecie_bramy
+    icon: "mdi:gesture-tap-button"
+    update_interval: never
+
+  # Ostatnie rozpoznane zdarzenie fizycznego przycisku furtki.
+  - platform: template
+    name: "Ostatnie naciśnięcie przycisku furtki"
+    id: ostatnie_nacisniecie_furtki
+    icon: "mdi:gesture-tap-button"
+    update_interval: never
+
+  # Ostatnie rozpoznane zdarzenie przycisku na słupku.
+  - platform: template
+    name: "Ostatnie naciśnięcie przycisku słupka"
+    id: ostatnie_nacisniecie_slupka
+    icon: "mdi:gesture-tap-button"
+    update_interval: never
+
+  - platform: template
+    name: "Dokładny stan bramy"
+    id: status_bramy
+    icon: "mdi:gate"
+    update_interval: never
+    on_value:
+      - logger.log:
+          format: "Stan bramy: %s"
+          args: ['x.c_str()']
+
+  # Diagnostyka trwałej historii kalibracji — nie jest używana przez Lovelace.
+  - platform: template
+    name: "Ostatnia kalibracja — data i godzina"
+    id: ostatnia_kalibracja_data
+    icon: "mdi:calendar-clock"
+    update_interval: never
+
+  - platform: template
+    name: "Ostatnia kalibracja — wynik"
+    id: ostatnia_kalibracja_wynik
+    icon: "mdi:check-circle-outline"
+    update_interval: never
+
+sensor:
+  - platform: internal_temperature
+    name: "Temperatura procesora"
+    update_interval: 60s
+    entity_category: diagnostic
+
+  - platform: wifi_signal
+    id: wifi_rssi
+    name: "Siła sygnału WiFi"
+    update_interval: 60s
+    entity_category: diagnostic
+
+  - platform: copy
+    source_id: wifi_rssi
+    name: "Jakość sygnału WiFi"
+    unit_of_measurement: "%"
+    entity_category: diagnostic
+    filters:
+      - lambda: return min(max(2.0f * (x + 100.0f), 0.0f), 100.0f);
+
+  - platform: template
+    name: "Pozycja bramy"
+    id: pozycja_bramy_sensor
+    unit_of_measurement: "%"
+    icon: "mdi:gate"
+    accuracy_decimals: 0
+    update_interval: 1s
+    lambda: |-
+      return roundf(id(pozycja_bramy));
+    filters:
+      - delta: 0.5
+
+  - platform: template
+    name: "Ostatnia kalibracja — zmierzony czas"
+    id: ostatnia_kalibracja_czas
+    unit_of_measurement: "s"
+    icon: "mdi:timer-check-outline"
+    accuracy_decimals: 0
+    update_interval: never
+
+  - platform: wifi_signal
+    name: "Sygnał WiFi bramy"
+    update_interval: 60s
+    entity_category: diagnostic
