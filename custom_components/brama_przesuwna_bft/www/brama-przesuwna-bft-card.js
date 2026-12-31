@@ -328,7 +328,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       closed ? "Brama - Otwórz" : "Brama - Steruj";
     const pedestrianLabel = moving ? "STOP" :
       (open || wicketOpen) ? "Zamknij bramę" :
-      closed ? "Otwórz częściowo" : "Steruj częściowo";
+      closed ? "Furtka" : "Steruj częściowo";
     const auxiliaryMarkup = pedestrianEnabled
       ? `<button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
     const controlsMarkup = (pillarLockAvailable || manualLockAvailable || lightingAvailable)
@@ -542,7 +542,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         </div>
         <div class="actions">
           <button class="main"><ha-icon icon="mdi:gate"></ha-icon>Brama - Otwórz</button>
-          <button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon>Otwórz częściowo</button>
+          <button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon>Furtka</button>
         </div>
         <div class="controls">
           <button class="pillar"><ha-icon icon="mdi:shield-lock"></ha-icon>Blokada słupka</button>
