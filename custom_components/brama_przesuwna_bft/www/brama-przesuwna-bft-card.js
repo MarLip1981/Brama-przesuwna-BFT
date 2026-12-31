@@ -115,6 +115,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._suppressMainClick = false;
     this._mainPointerMoved = false;
     this._mainPointerStart = { x: event.clientX, y: event.clientY };
+    if (event?.currentTarget && event.pointerId !== undefined) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
+    }
     clearTimeout(this._mainHoldTimer);
     const lockEntity = this._entity("manual_lock");
     if (!lockEntity) return;
@@ -154,6 +157,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._suppressAuxClick = false;
     this._auxPointerMoved = false;
     this._auxPointerStart = { x: event.clientX, y: event.clientY };
+    if (event?.currentTarget && event.pointerId !== undefined) {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
+    }
     clearTimeout(this._auxHoldTimer);
     const lockEntity = this._entity("pillar_button_lock");
     if (!lockEntity) return;
