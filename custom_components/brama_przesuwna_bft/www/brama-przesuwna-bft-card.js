@@ -332,9 +332,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const configuredLampMode = this._config.lamp_mode || "integration";
     const lampMode = configuredLampMode === "integration"
       ? (mode?.attributes?.lamp_mode || "auto") : configuredLampMode;
-    // A wicket opening is not a partially opened sliding gate.
-    const visualPos = wicketOpen ? 0 : pos;
-    const shift = 1.9 * visualPos, lamp = moving || open;
+    // Wicket mode is a real partial opening of the sliding gate.
+    const visualPos = pos;
+    const shift = 1.9 * visualPos, lamp = moving || open || wicketOpen;
     const lampBlink = moving && (lampMode === "always_blink" ||
       (lampMode !== "no_blink" && closing));
     // The card is re-rendered on Home Assistant state updates. Keep the
