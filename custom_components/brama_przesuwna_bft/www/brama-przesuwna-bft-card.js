@@ -184,7 +184,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       this._suppressAuxClick = true;
       if (!this._auxHoldFired && !this._auxPointerMoved) {
         const status = this._state(this._entity("status")) || "";
-        this._press(/otwarta/i.test(status) ? this._entity("main_button") : this._entity("pedestrian_button"));
+        this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
       }
     } else if (event?.type === "pointercancel") {
       this._auxHoldFired = false;
@@ -245,7 +245,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
           }
           if (e.detail === 0) this._suppressAuxClick = false;
           const status = this._state(this._entity("status")) || "";
-          this._press(/otwarta/i.test(status) ? this._entity("main_button") : this._entity("pedestrian_button"));
+          this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
         });
       }
     }
@@ -294,9 +294,13 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const valid = raw !== undefined && !["unknown","unavailable"].includes(raw) && Number.isFinite(n);
     const pos = valid ? Math.max(0, Math.min(100, Math.round(n))) : 0;
     const status = this._state(statusId) || "Brak stanu";
-    const moving = /otwieranie|zamykanie/i.test(status), open = /otwarta/i.test(status), closed = /zamknięta/i.test(status);
+    const moving = /otwieranie|zamykanie/i.test(status);
+    const wicketOpen = status === "Otwarta furtka";
+    const open = status === "Otwarta";
+    const closed = /zamknięta/i.test(status);
     let statusLabel = status;
-    if (closed) statusLabel = "● Zamknięta";
+    if (wicketOpen) statusLabel = "● Furtka otwarta";
+    else if (closed) statusLabel = "● Zamknięta";
     else if (open) statusLabel = "● Otwarta";
     else if (/otwieranie/i.test(status)) statusLabel = "● Otwieranie" + (valid ? " " + pos + "%" : "");
     else if (/zamykanie/i.test(status)) statusLabel = "● Zamykanie" + (valid ? " " + pos + "%" : "");
@@ -317,8 +321,9 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const actionConfigKey = auxiliaryMode;
     // Labels and actions follow the original YAML card state machine.
     const mainLabel = moving ? "Brama - Stop" : open ? "Brama - Zamknij" :
-      closed ? "Brama - Otwórz" : "Brama - Steruj";
-    const pedestrianLabel = open ? "Furtka - Zamknij" : "Furtka - Otwórz";
+      (closed || wicketOpen) ? "Brama - Otwórz" : "Brama - Steruj";
+    const pedestrianLabel = open ? "Furtka - Zamknij" :
+      wicketOpen ? "Furtka - Otwarta" : "Furtka - Otwórz";
     const auxiliaryMarkup = pedestrianEnabled
       ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
     const controlsMarkup = (pillarLockAvailable || manualLockAvailable || lightingAvailable)
@@ -327,13 +332,16 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const configuredLampMode = this._config.lamp_mode || "integration";
     const lampMode = configuredLampMode === "integration"
       ? (mode?.attributes?.lamp_mode || "auto") : configuredLampMode;
-    const shift = 1.9 * pos, lamp = moving || open;
+    // A wicket opening is not a partially opened sliding gate.
+    const visualPos = wicketOpen ? 0 : pos;
+    const shift = 1.9 * visualPos, lamp = moving || open;
     const lampBlink = moving && (lampMode === "always_blink" ||
       (lampMode !== "no_blink" && closing));
     // The card is re-rendered on Home Assistant state updates. Keep the
     // beacon's 1-second blink cycle aligned to a stable clock phase.
     const lampBlinkPhase = (Date.now() % 1000) / 1000;
-    const statusClass = moving ? "moving" : open ? "open" : closed ? "closed" : "";
+    const statusClass = moving ? "moving" : open ? "open" :
+      wicketOpen ? "pedestrian-open" : closed ? "closed" : "";
     if (this.shadowRoot.querySelector(".gate-leaf")) {
       const statusNode = this.shadowRoot.querySelector(".status");
       statusNode.textContent = statusLabel;
@@ -398,7 +406,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         ha-card{display:block;padding:12px;overflow:hidden;border-radius:22px;background:var(--ha-card-background,var(--card-background-color));box-shadow:var(--ha-card-box-shadow,none)}
         .head{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none;padding:4px}
         h2{font-size:20px;margin:0;font-weight:600}.status{font-size:14px;font-weight:500;text-align:right;white-space:nowrap}
-        .status.closed{color:#42c878}.status.open{color:#ff4545;font-weight:800;text-shadow:0 0 8px rgba(255,50,50,.65)}.status.moving{color:#ffbd4a}
+        .status.closed{color:#42c878}.status.open{color:#ff4545;font-weight:800;text-shadow:0 0 8px rgba(255,50,50,.65)}.status.pedestrian-open{color:#39b982;font-weight:700}.status.moving{color:#ffbd4a}
         .manual-lock-label{fill:#ff4545;font-size:12px;font-weight:900;letter-spacing:.45px;text-anchor:middle;paint-order:stroke;stroke:rgba(20,20,20,.95);stroke-width:2.4px;stroke-linejoin:round;animation:manualLockPulse 1.5s ease-in-out infinite}
         @keyframes manualLockPulse{0%,100%{opacity:1;text-shadow:0 0 5px rgba(255,35,35,.65),0 0 11px rgba(255,35,35,.35)}50%{opacity:.62;text-shadow:0 0 2px rgba(255,35,35,.35)}}
         .scene{width:100%;margin:0;overflow:hidden}svg{display:block;width:100%;height:155px}
