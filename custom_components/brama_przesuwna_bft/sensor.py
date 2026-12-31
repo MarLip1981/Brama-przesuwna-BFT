@@ -163,8 +163,10 @@ class JarvisGateSensor(SensorEntity):
             "pillar_button_event_entity": entities.get("pillar_button_event") or "",
             "pillar_button_event_state": _state("pillar_button_event"),
             "gate_status": status.state if status else "unknown",
-            # Explicit classification prevents partial wicket opening from being
-            # interpreted as the full sliding gate being open.
+            # Firmware's "Otwarta furtka" is a partial opening of the same
+            # sliding gate, not a separate physical wicket.
+            "gate_is_partially_open": bool(status and status.state == "Otwarta furtka"),
+            # Legacy aliases retained for existing dashboards/automations.
             "gate_is_pedestrian": bool(status and status.state == "Otwarta furtka"),
             "gate_mode": (
                 "pedestrian" if status and status.state == "Otwarta furtka"
