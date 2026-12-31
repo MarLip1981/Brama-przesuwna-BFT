@@ -326,11 +326,11 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const mainLabel = moving ? "Brama - STOP" :
       (open || wicketOpen) ? "Brama - Zamknij" :
       closed ? "Brama - Otwórz" : "Brama - Steruj";
-    const pedestrianLabel = moving ? "STOP" :
-      (open || wicketOpen) ? "Zamknij bramę" :
-      closed ? "Furtka" : "Steruj częściowo";
+    const pedestrianLabel = moving ? "Furtka - STOP" :
+      (open || wicketOpen) ? "Furtka - Zamknij" :
+      closed ? "Furtka - Otwórz" : "Furtka - Steruj";
     const auxiliaryMarkup = pedestrianEnabled
-      ? `<button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
+      ? `<button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon><span>${pedestrianLabel}</span></button>` : "";
     const controlsMarkup = (pillarLockAvailable || manualLockAvailable || lightingAvailable)
       ? `<div class="controls" style="grid-template-columns:repeat(${Number(pillarLockAvailable)+Number(manualLockAvailable)+Number(lightingAvailable)},minmax(0,1fr))">${pillarLockAvailable ? `<button class="pillar-lock"><ha-icon icon="mdi:shield-lock"></ha-icon><span>Blokada słupka: ${pillarLockState === "on" ? "WŁ." : pillarLockState === "off" ? "WYŁ." : "BRAK DANYCH"}</span></button>` : ""}${manualLockAvailable ? `<button class="manual-lock-toggle"><ha-icon icon="mdi:lock"></ha-icon><span>Blokada zamknięcia: ${manualLockActive ? "WŁ." : "WYŁ."}</span></button>` : ""}${lightingAvailable ? `<button class="lighting"><ha-icon icon="mdi:lightbulb"></ha-icon><span>Oświetlenie wjazdu: ${entranceLightingActive ? "WŁ." : "WYŁ."}</span></button>` : ""}</div>` : "";
     const closing = /zamykanie/i.test(status);
@@ -542,7 +542,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         </div>
         <div class="actions">
           <button class="main"><ha-icon icon="mdi:gate"></ha-icon>Brama - Otwórz</button>
-          <button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon>Furtka</button>
+          <button class="pedestrian"><ha-icon icon="mdi:walk"></ha-icon>Furtka - Otwórz</button>
         </div>
         <div class="controls">
           <button class="pillar"><ha-icon icon="mdi:shield-lock"></ha-icon>Blokada słupka</button>
