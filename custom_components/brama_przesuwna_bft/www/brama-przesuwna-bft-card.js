@@ -5,12 +5,12 @@ const ROLES = {
   status: { label: "Stan bramy", domains: ["sensor"], test: /dokladny stan bramy|dokladny stan|stan bramy|gate status/i },
   position: { label: "Pozycja bramy", domains: ["sensor"], test: /pozycja bramy|pozycja|position/i },
   main_button: { label: "Sterowanie bramą", domains: ["button"], test: /otworz zamknij brame|otworz zamknij|sterowanie brama|gate/i },
-  pedestrian_button: { label: "Sterowanie furtką", domains: ["button"], test: /otworz jako furtke|furtk|pedestrian/i },
+  pedestrian_button: { label: "Sterowanie częściowym otwarciem (P2)", domains: ["button"], test: /otworz jako furtke|furtk|pedestrian/i },
   photocell: { label: "Fotokomórka — wykrywanie przeszkody", domains: ["binary_sensor"], test: /fotokomorka.*przeszkoda|fotokomorka|photocell/i },
   manual_lock: { label: "Blokada zamknięcia — przekaźnik P3", domains: ["switch"], test: /blokada zamkniecia|relay 3|rele 3|przekaznik 3/i },
-  pillar_button_lock: { label: "Blokada przycisku słupka", domains: ["switch"], test: /blokada przycisku furtki na slupku|blokada przycisku slupka/i },
+  pillar_button_lock: { label: "Blokada przycisku częściowego otwarcia na słupku", domains: ["switch"], test: /blokada przycisku furtki na slupku|blokada przycisku slupka/i },
   gate_button_event: { label: "Ostatnie naciśnięcie przycisku bramy", domains: ["sensor"], test: /ostatnie nacisniecie przycisku bramy|zdarzenie przycisku bramy/i },
-  wicket_button_event: { label: "Ostatnie naciśnięcie przycisku furtki", domains: ["sensor"], test: /ostatnie nacisniecie przycisku furtki|zdarzenie przycisku furtki/i },
+  wicket_button_event: { label: "Ostatnie naciśnięcie przycisku częściowego otwarcia", domains: ["sensor"], test: /ostatnie nacisniecie przycisku furtki|zdarzenie przycisku furtki/i },
   pillar_button_event: { label: "Ostatnie naciśnięcie przycisku słupka", domains: ["sensor"], test: /ostatnie nacisniecie przycisku slupka|zdarzenie przycisku slupka/i },
   entrance_lighting: { label: "Oświetlenie wjazdu — przekaźnik 4", domains: ["switch", "light"], test: /oswietlenie|przekaznik 4|relay 4|rele 4/i },
 };
@@ -539,7 +539,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         </div>
         <div class="actions">
           <button class="main"><ha-icon icon="mdi:gate"></ha-icon>Brama - Otwórz</button>
-          <button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon>Furtka - Otwórz</button>
+          <button class="pedestrian"><ha-icon icon="mdi:gate-open"></ha-icon>Otwórz częściowo</button>
         </div>
         <div class="controls">
           <button class="pillar"><ha-icon icon="mdi:shield-lock"></ha-icon>Blokada słupka</button>
@@ -673,7 +673,7 @@ class BramaPrzesuwnaBFTCardEditor extends HTMLElement {
         <div class="field"><label>${meta.label}</label><select data-role="${role}">
           <option value="">— wybierz encję —</option>${options(role)}
         </select></div>`).join("")}
-      <p class="hint">Najpierw wybierz sterownik i sprawdź przypisane encje. Automatyczne przypisanie dotyczy wyłącznie encji sterownika BFT; listy pozwalają też wskazać je ręcznie. Fizyczne przyciski bramy i furtki rozróżniają krótkie naciśnięcie oraz długie przytrzymanie; karta pokazuje ostatnio rozpoznane zdarzenie, jeśli firmware udostępnia odpowiednie sensory.</p>
+      <p class="hint">Najpierw wybierz sterownik i sprawdź przypisane encje. Automatyczne przypisanie dotyczy wyłącznie encji sterownika BFT; listy pozwalają też wskazać je ręcznie. Przycisk bramy i przycisk częściowego otwarcia rozróżniają krótkie naciśnięcie oraz długie przytrzymanie; karta pokazuje ostatnio rozpoznane zdarzenie, jeśli firmware udostępnia odpowiednie sensory.</p>
       <div class="field"><label>Nazwa karty</label><input class="name" value="${esc(this._config.name||"")}"></div>
       <div class="field"><label>Tryb lampki na tej karcie</label><select class="lamp-mode">
         <option value="integration" ${(!this._config.lamp_mode || this._config.lamp_mode==="integration")?"selected":""}>Użyj ustawienia integracji</option>
@@ -681,7 +681,7 @@ class BramaPrzesuwnaBFTCardEditor extends HTMLElement {
         <option value="always_blink" ${this._config.lamp_mode==="always_blink"?"selected":""}>Zawsze miga podczas ruchu bramy</option>
         <option value="no_blink" ${this._config.lamp_mode==="no_blink"?"selected":""}>Bez migania — świeci ciągle podczas ruchu</option>
       </select></div>
-      <div class="field"><label>Przycisk furtki</label><select class="pedestrian-mode">
+      <div class="field"><label>Przycisk częściowego otwarcia (P2)</label><select class="pedestrian-mode">
         <option value="integration" ${(!this._config.pedestrian_mode || this._config.pedestrian_mode==="integration")?"selected":""}>Użyj ustawienia integracji</option>
         <option value="on" ${this._config.pedestrian_mode==="on"?"selected":""}>Pokaż na karcie</option>
         <option value="off" ${this._config.pedestrian_mode==="off"?"selected":""}>Ukryj na karcie</option>
@@ -722,7 +722,7 @@ if (!window.customCards.some(card => card.type === "brama-przesuwna-bft-card")) 
   window.customCards.push({
     type: "brama-przesuwna-bft-card",
     name: "Brama przesuwna BFT",
-    description: "Karta sterowania bramą i furtką.",
+    description: "Karta sterowania bramą z funkcją częściowego otwarcia.",
     preview: true,
     getEntitySuggestion: (hass, entityId) => {
       const state = hass?.states?.[entityId];
