@@ -298,8 +298,11 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const wicketOpen = status === "Otwarta furtka";
     const open = status === "Otwarta";
     const closed = /zamknięta/i.test(status);
+    // STOP w środku drogi również oznacza fizycznie częściowo otwartą bramę.
+    const stoppedPartial = status === "Zatrzymana" && valid && pos > 5 && pos < 95;
     let statusLabel = status;
-    if (wicketOpen) statusLabel = "● Częściowo otwarta";
+    if (stoppedPartial) statusLabel = "● Zatrzymana — częściowo otwarta";
+    else if (wicketOpen) statusLabel = "● Częściowo otwarta";
     else if (closed) statusLabel = "● Zamknięta";
     else if (open) statusLabel = "● Otwarta";
     else if (/otwieranie/i.test(status)) statusLabel = "● Otwieranie" + (valid ? " " + pos + "%" : "");
@@ -336,14 +339,14 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       ? (mode?.attributes?.lamp_mode || "auto") : configuredLampMode;
     // Wicket mode is a real partial opening of the sliding gate.
     const visualPos = pos;
-    const shift = 1.9 * visualPos, lamp = moving || open || wicketOpen;
+    const shift = 1.9 * visualPos, lamp = moving || open || wicketOpen || stoppedPartial;
     const lampBlink = moving && (lampMode === "always_blink" ||
       (lampMode !== "no_blink" && closing));
     // The card is re-rendered on Home Assistant state updates. Keep the
     // beacon's 1-second blink cycle aligned to a stable clock phase.
     const lampBlinkPhase = (Date.now() % 1000) / 1000;
     const statusClass = moving ? "moving" : open ? "open" :
-      wicketOpen ? "pedestrian-open" : closed ? "closed" : "";
+      (wicketOpen || stoppedPartial) ? "pedestrian-open" : closed ? "closed" : "";
     if (this.shadowRoot.querySelector(".gate-leaf")) {
       const statusNode = this.shadowRoot.querySelector(".status");
       statusNode.textContent = statusLabel;
