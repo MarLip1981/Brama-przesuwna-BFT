@@ -29,9 +29,13 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._mainHoldTimer = null;
     this._mainHoldFired = false;
     this._suppressMainClick = false;
+    this._mainPointerStart = null;
+    this._mainPointerMoved = false;
     this._auxHoldTimer = null;
     this._auxHoldFired = false;
     this._suppressAuxClick = false;
+    this._auxPointerStart = null;
+    this._auxPointerMoved = false;
     this._pillarLockState = null;
     this._pendingPillarLockFlash = null;
   }
@@ -109,77 +113,85 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   _mainDown(event) {
     this._mainHoldFired = false;
     this._suppressMainClick = false;
+    this._mainPointerMoved = false;
+    this._mainPointerStart = { x: event.clientX, y: event.clientY };
     clearTimeout(this._mainHoldTimer);
-    // Capture the pointer so a touch gesture remains attached to the main
-    // button even if the finger drifts slightly while the user is holding it.
-    if (event?.currentTarget && event.pointerId !== undefined) {
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
-    }
     const lockEntity = this._entity("manual_lock");
-    if (!lockEntity) {
-      console.warn("Brama BFT: nie przypisano encji przełącznika P3 — blokada zamknięcia nie może zostać przełączona.");
-      return;
-    }
+    if (!lockEntity) return;
     this._mainHoldTimer = setTimeout(() => {
+      if (this._mainPointerMoved) return;
       this._mainHoldFired = true;
       this._toggleSwitch(lockEntity);
     }, 1500);
+  }
+  _mainMove(event) {
+    if (!this._mainPointerStart || this._mainPointerMoved) return;
+    const dx = event.clientX - this._mainPointerStart.x;
+    const dy = event.clientY - this._mainPointerStart.y;
+    if (Math.hypot(dx, dy) > 12) {
+      this._mainPointerMoved = true;
+      clearTimeout(this._mainHoldTimer);
+    }
   }
   _mainUp(event) {
     clearTimeout(this._mainHoldTimer);
     if (event?.type === "pointerup") {
       this._suppressMainClick = true;
-      if (!this._mainHoldFired) this._press(this._entity("main_button"));
+      if (!this._mainHoldFired && !this._mainPointerMoved) {
+        this._press(this._entity("main_button"));
+      }
     } else if (event?.type === "pointercancel") {
       this._mainHoldFired = false;
+      this._mainPointerMoved = true;
+      this._suppressMainClick = true;
     }
-    if (event?.currentTarget && event.pointerId !== undefined) {
-      try {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-      } catch (_) {}
-    }
+    this._mainPointerStart = null;
   }
   // Long-pressing the HA wicket button toggles the software pillar-button lock,
   // matching the long-press action of the physical wall wicket button (GPIO17).
   _auxDown(event) {
     this._auxHoldFired = false;
     this._suppressAuxClick = false;
+    this._auxPointerMoved = false;
+    this._auxPointerStart = { x: event.clientX, y: event.clientY };
     clearTimeout(this._auxHoldTimer);
     const lockEntity = this._entity("pillar_button_lock");
     if (!lockEntity) return;
-    if (event?.currentTarget && event.pointerId !== undefined) {
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch (_) {}
-    }
     this._auxHoldTimer = setTimeout(() => {
+      if (this._auxPointerMoved) return;
       this._auxHoldFired = true;
       this._toggleSwitch(lockEntity);
     }, 1500);
+  }
+  _auxMove(event) {
+    if (!this._auxPointerStart || this._auxPointerMoved) return;
+    const dx = event.clientX - this._auxPointerStart.x;
+    const dy = event.clientY - this._auxPointerStart.y;
+    if (Math.hypot(dx, dy) > 12) {
+      this._auxPointerMoved = true;
+      clearTimeout(this._auxHoldTimer);
+    }
   }
   _auxUp(event) {
     clearTimeout(this._auxHoldTimer);
     if (event?.type === "pointerup") {
       this._suppressAuxClick = true;
-      if (!this._auxHoldFired) {
+      if (!this._auxHoldFired && !this._auxPointerMoved) {
         const status = this._state(this._entity("status")) || "";
         this._press(/otwarta/i.test(status) ? this._entity("main_button") : this._entity("pedestrian_button"));
       }
     } else if (event?.type === "pointercancel") {
       this._auxHoldFired = false;
+      this._auxPointerMoved = true;
+      this._suppressAuxClick = true;
     }
-    if (event?.currentTarget && event.pointerId !== undefined) {
-      try {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          event.currentTarget.releasePointerCapture(event.pointerId);
-        }
-      } catch (_) {}
-    }
+    this._auxPointerStart = null;
   }
   _bindActionButtons(pedestrianEnabled) {
     const main = this.shadowRoot.querySelector(".main");
     if (main) {
       main.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._mainDown(e); });
+      main.addEventListener("pointermove", e => this._mainMove(e));
       for (const event of ["pointerup","pointercancel"]) main.addEventListener(event, e => this._mainUp(e));
       main.addEventListener("click", e => {
         // Pointer taps are handled on pointerup; consume their synthetic click.
@@ -206,6 +218,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         // software pillar lock and must never operate P4.
         if (this._entity("pillar_button_lock")) {
           button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
+          button.addEventListener("pointermove", e => this._auxMove(e));
           for (const event of ["pointerup","pointercancel"]) {
             button.addEventListener(event, e => this._auxUp(e));
           }
@@ -392,7 +405,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         @keyframes pillarLockFlashFast{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
         @keyframes pillarLockFlashSlow{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
-        button{touch-action:none;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
+        button{touch-action:pan-y;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
         button.pedestrian{color:#39b982}
         button.lighting{color:#e7b84b}
