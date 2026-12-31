@@ -36,6 +36,7 @@ Punktem odniesienia projektu jest napęd **BFT DEIMOS ULTRA BT B 600** oraz ster
 - Wykrywanie sterownika ESPHome na podstawie identyfikatora projektu firmware.
 - Graficzna konfiguracja urządzenia i przypisanych encji.
 - Udostępnianie danych dla zewnętrznych pilotów z ekranem przez osobną encję `sensor.brama_przesuwna_bft_jarvis` — bez zmieniania istniejącej encji trybu furtki.
+- Jawne rozróżnienie stanu `Otwarta furtka` od pełnego stanu `Otwarta` przez atrybuty `gate_is_pedestrian` i `gate_mode`.
 - Ustawienie kierunku przesuwania bramy — w lewo lub w prawo, patrząc od strony posesji.
 - Włączanie lub wyłączanie przycisku furtki.
 - Globalne ustawienie trybu lampki na karcie.
@@ -46,7 +47,7 @@ Punktem odniesienia projektu jest napęd **BFT DEIMOS ULTRA BT B 600** oraz ster
 - Szczegółowa, animowana wizualizacja bramy, skrzydła, słupków, napędu i lampki sygnalizacyjnej.
 - Animacja ruchu skrzydła zsynchronizowana z procentową pozycją przekazywaną przez ESPHome.
 - Obsługa obu kierunków przesuwu: w lewo i w prawo. Kierunek jest pobierany z konfiguracji integracji, a karta odpowiednio odwraca całą scenę i animację, zachowując prawidłową orientację wizualizacji.
-- Status bramy oraz szacowana pozycja.
+- Status bramy oraz szacowana pozycja; stan `Otwarta furtka` jest prezentowany osobno i nie przesuwa wizualizacji pełnego skrzydła bramy.
 - Sterowanie bramą i — opcjonalnie — furtką.
 - Kierunek ruchu i orientacja animacji zgodne z ustawieniem integracji.
 - Lampka z trzema trybami efektu: automatyczny, zawsze migający lub bez migania.
