@@ -38,6 +38,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._auxPointerMoved = false;
     this._pillarLockState = null;
     this._pendingPillarLockFlash = null;
+    this._pillarEventState = null;
+    this._pendingPillarPressFlash = null;
   }
   setConfig(config) {
     this._config = {
@@ -65,6 +67,15 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       this._pendingPillarLockFlash = lockState;
     }
     this._pillarLockState = lockState === "on" || lockState === "off" ? lockState : null;
+    const pillarEvent = this._state(this._entity("pillar_button_event"));
+    if (this._pillarEventState !== null && pillarEvent && pillarEvent !== this._pillarEventState &&
+        !["unknown", "unavailable"].includes(pillarEvent)) {
+      this._pendingPillarPressFlash = /zablokowan/i.test(pillarEvent) ? "blocked" :
+        /impuls furtki/i.test(pillarEvent) ? "accepted" : null;
+    }
+    if (pillarEvent && !["unknown", "unavailable"].includes(pillarEvent)) {
+      this._pillarEventState = pillarEvent;
+    }
     this._render();
   }
   get hass() { return this._hass; }
@@ -122,10 +133,10 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const lockEntity = this._entity("manual_lock");
     if (!lockEntity) return;
     this._mainHoldTimer = setTimeout(() => {
-      if (this._mainPointerMoved) return;
+      if (!this._mainPointerStart || this._mainPointerMoved) return;
       this._mainHoldFired = true;
       this._toggleSwitch(lockEntity);
-    }, 1500);
+    }, 2000);
   }
   _mainMove(event) {
     if (!this._mainPointerStart || this._mainPointerMoved) return;
@@ -138,15 +149,14 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   }
   _mainUp(event) {
     clearTimeout(this._mainHoldTimer);
-    if (event?.type === "pointerup") {
-      this._suppressMainClick = true;
-      if (!this._mainHoldFired && !this._mainPointerMoved) {
-        this._press(this._entity("main_button"));
-      }
-    } else if (event?.type === "pointercancel") {
+    if (event?.type === "pointercancel") {
       this._mainHoldFired = false;
       this._mainPointerMoved = true;
       this._suppressMainClick = true;
+    } else if (event?.type === "pointerup") {
+      // Short actions are handled by the native click event. This keeps
+      // pointer, touch and keyboard activation on one path and avoids duplicates.
+      this._suppressMainClick = this._mainHoldFired || this._mainPointerMoved;
     }
     this._mainPointerStart = null;
   }
@@ -164,10 +174,10 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const lockEntity = this._entity("pillar_button_lock");
     if (!lockEntity) return;
     this._auxHoldTimer = setTimeout(() => {
-      if (this._auxPointerMoved) return;
+      if (!this._auxPointerStart || this._auxPointerMoved) return;
       this._auxHoldFired = true;
       this._toggleSwitch(lockEntity);
-    }, 1500);
+    }, 2000);
   }
   _auxMove(event) {
     if (!this._auxPointerStart || this._auxPointerMoved) return;
@@ -180,16 +190,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   }
   _auxUp(event) {
     clearTimeout(this._auxHoldTimer);
-    if (event?.type === "pointerup") {
-      this._suppressAuxClick = true;
-      if (!this._auxHoldFired && !this._auxPointerMoved) {
-        const status = this._state(this._entity("status")) || "";
-        this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
-      }
-    } else if (event?.type === "pointercancel") {
+    if (event?.type === "pointercancel") {
       this._auxHoldFired = false;
       this._auxPointerMoved = true;
       this._suppressAuxClick = true;
+    } else if (event?.type === "pointerup") {
+      this._suppressAuxClick = this._auxHoldFired || this._auxPointerMoved;
     }
     this._auxPointerStart = null;
   }
@@ -200,55 +206,47 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       main.addEventListener("pointermove", e => this._mainMove(e));
       for (const event of ["pointerup","pointercancel"]) main.addEventListener(event, e => this._mainUp(e));
       main.addEventListener("click", e => {
-        // Pointer taps are handled on pointerup; consume their synthetic click.
-        // Keyboard activation (detail === 0) remains supported.
         if (e.detail !== 0 && this._suppressMainClick) {
           this._suppressMainClick = false;
           e.preventDefault();
           return;
         }
-        if (this._mainHoldFired) {
-          this._mainHoldFired = false;
-          this._suppressMainClick = false;
-          e.preventDefault();
-          return;
-        }
-        if (e.detail === 0) this._suppressMainClick = false;
+        this._suppressMainClick = false;
+        this._mainHoldFired = false;
         this._press(this._entity("main_button"));
       });
     }
     if (pedestrianEnabled) {
       const button = this.shadowRoot.querySelector(".pedestrian");
       if (button) {
-        // Keep the normal short press for P2; a hold switches only the
-        // software pillar lock and must never operate P4.
-        if (this._entity("pillar_button_lock")) {
-          button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
-          button.addEventListener("pointermove", e => this._auxMove(e));
-          for (const event of ["pointerup","pointercancel"]) {
-            button.addEventListener(event, e => this._auxUp(e));
-          }
+        // Short click always sends the same P2/P1 command. A 2 s hold
+        // toggles only the software pillar lock and never operates P4.
+        button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
+        button.addEventListener("pointermove", e => this._auxMove(e));
+        for (const event of ["pointerup","pointercancel"]) {
+          button.addEventListener(event, e => this._auxUp(e));
         }
         button.addEventListener("click", e => {
-          // Pointer taps are handled on pointerup; consume their synthetic click.
-          // Keyboard activation (detail === 0) remains supported.
           if (e.detail !== 0 && this._suppressAuxClick) {
             this._suppressAuxClick = false;
             e.preventDefault();
             return;
           }
-          if (this._auxHoldFired) {
-            this._auxHoldFired = false;
-            this._suppressAuxClick = false;
-            e.preventDefault();
-            return;
-          }
-          if (e.detail === 0) this._suppressAuxClick = false;
+          this._suppressAuxClick = false;
+          this._auxHoldFired = false;
           const status = this._state(this._entity("status")) || "";
           this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
         });
       }
     }
+  }
+  _applyPillarPressFlash(pillarDot) {
+    if (!pillarDot || !this._pendingPillarPressFlash) return;
+    pillarDot.classList.remove("pillar-press-accepted", "pillar-press-blocked");
+    void pillarDot.getBoundingClientRect();
+    pillarDot.classList.add(this._pendingPillarPressFlash === "blocked"
+      ? "pillar-press-blocked" : "pillar-press-accepted");
+    this._pendingPillarPressFlash = null;
   }
   _moreInfo(id) {
     if (id) this.dispatchEvent(new CustomEvent("hass-more-info", {
@@ -378,6 +376,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
             ? "pillar-lock-flash-fast" : "pillar-lock-flash-slow");
           this._pendingPillarLockFlash = null;
         }
+        this._applyPillarPressFlash(pillarDot);
       }
       const existingControls = this.shadowRoot.querySelector(".controls");
       if (controlsMarkup) {
@@ -421,8 +420,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         @keyframes beaconBlink{0%,49.999%{opacity:0}50%,100%{opacity:1}}
         .pillar-lock-flash-fast{animation:pillarLockFlashFast 300ms linear 3}
         .pillar-lock-flash-slow{animation:pillarLockFlashSlow 1s linear 3}
+        .pillar-press-accepted{animation:pillarPressAccepted 300ms ease-in-out 3}
+        .pillar-press-blocked{animation:pillarPressBlocked 300ms ease-in-out 3}
         @keyframes pillarLockFlashFast{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
         @keyframes pillarLockFlashSlow{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
+        @keyframes pillarPressAccepted{0%,100%{fill:#42c878;filter:drop-shadow(0 0 1px #42c878)}50%{fill:#baffd2;filter:drop-shadow(0 0 7px #42c878)}}
+        @keyframes pillarPressBlocked{0%,100%{fill:#ed4545;filter:drop-shadow(0 0 1px #ed4545)}50%{fill:#ffd0d0;filter:drop-shadow(0 0 7px #ed4545)}}
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
         button{touch-action:pan-y;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
@@ -496,6 +499,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     head.addEventListener("click", () => { if (this._holdFired) { this._holdFired = false; return; } this._moreInfo(this._entity("status")); });
     head.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._moreInfo(this._entity("status")); } });
     this._bindActionButtons(pedestrianEnabled);
+    this._applyPillarPressFlash(this.shadowRoot.querySelector(".pillar-lock-dot"));
     this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
     this.shadowRoot.querySelector(".manual-lock-toggle")?.addEventListener("click", () => this._toggleSwitch(this._entity("manual_lock")));
     this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleLighting(this._entity("entrance_lighting")));

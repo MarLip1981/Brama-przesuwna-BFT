@@ -336,7 +336,7 @@ Numery wersji integracji i firmware są niezależne:
 
 | Element | Aktualna wersja | Źródło wersji |
 |---|---:|---|
-| Integracja Home Assistant i dołączona karta Lovelace | **1.15.12** | `custom_components/brama_przesuwna_bft/manifest.json` |
+| Integracja Home Assistant i dołączona karta Lovelace | **1.15.18** | `custom_components/brama_przesuwna_bft/manifest.json` |
 | Firmware ESPHome | **1.5** | `project.version` w `esphome/brama-wjazdowa.yaml` |
 
 Wersja integracji jest numerem odczytywanym przez Home Assistant i HACS. Wersja projektu firmware jest osobnym identyfikatorem publikowanym przez ESPHome. Zmiana jednego numeru nie aktualizuje automatycznie drugiego.
