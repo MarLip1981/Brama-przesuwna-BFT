@@ -122,7 +122,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const lockEntity = this._entity("manual_lock");
     if (!lockEntity) return;
     this._mainHoldTimer = setTimeout(() => {
-      if (this._mainPointerMoved) return;
+      if (!this._mainPointerStart || this._mainPointerMoved) return;
       this._mainHoldFired = true;
       this._toggleSwitch(lockEntity);
     }, 1500);
@@ -138,15 +138,14 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   }
   _mainUp(event) {
     clearTimeout(this._mainHoldTimer);
-    if (event?.type === "pointerup") {
-      this._suppressMainClick = true;
-      if (!this._mainHoldFired && !this._mainPointerMoved) {
-        this._press(this._entity("main_button"));
-      }
-    } else if (event?.type === "pointercancel") {
+    if (event?.type === "pointercancel") {
       this._mainHoldFired = false;
       this._mainPointerMoved = true;
       this._suppressMainClick = true;
+    } else if (event?.type === "pointerup") {
+      // Short actions are handled by the native click event. This keeps
+      // pointer, touch and keyboard activation on one path and avoids duplicates.
+      this._suppressMainClick = this._mainHoldFired || this._mainPointerMoved;
     }
     this._mainPointerStart = null;
   }
@@ -164,7 +163,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     const lockEntity = this._entity("pillar_button_lock");
     if (!lockEntity) return;
     this._auxHoldTimer = setTimeout(() => {
-      if (this._auxPointerMoved) return;
+      if (!this._auxPointerStart || this._auxPointerMoved) return;
       this._auxHoldFired = true;
       this._toggleSwitch(lockEntity);
     }, 1500);
@@ -180,16 +179,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
   }
   _auxUp(event) {
     clearTimeout(this._auxHoldTimer);
-    if (event?.type === "pointerup") {
-      this._suppressAuxClick = true;
-      if (!this._auxHoldFired && !this._auxPointerMoved) {
-        const status = this._state(this._entity("status")) || "";
-        this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
-      }
-    } else if (event?.type === "pointercancel") {
+    if (event?.type === "pointercancel") {
       this._auxHoldFired = false;
       this._auxPointerMoved = true;
       this._suppressAuxClick = true;
+    } else if (event?.type === "pointerup") {
+      this._suppressAuxClick = this._auxHoldFired || this._auxPointerMoved;
     }
     this._auxPointerStart = null;
   }
@@ -200,50 +195,32 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       main.addEventListener("pointermove", e => this._mainMove(e));
       for (const event of ["pointerup","pointercancel"]) main.addEventListener(event, e => this._mainUp(e));
       main.addEventListener("click", e => {
-        // Pointer taps are handled on pointerup; consume their synthetic click.
-        // Keyboard activation (detail === 0) remains supported.
-        if (e.detail !== 0 && this._suppressMainClick) {
+        if (this._suppressMainClick) {
           this._suppressMainClick = false;
           e.preventDefault();
           return;
         }
-        if (this._mainHoldFired) {
-          this._mainHoldFired = false;
-          this._suppressMainClick = false;
-          e.preventDefault();
-          return;
-        }
-        if (e.detail === 0) this._suppressMainClick = false;
+        this._mainHoldFired = false;
         this._press(this._entity("main_button"));
       });
     }
     if (pedestrianEnabled) {
       const button = this.shadowRoot.querySelector(".pedestrian");
       if (button) {
-        // Keep the normal short press for P2; a hold switches only the
-        // software pillar lock and must never operate P4.
-        if (this._entity("pillar_button_lock")) {
-          button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
-          button.addEventListener("pointermove", e => this._auxMove(e));
-          for (const event of ["pointerup","pointercancel"]) {
-            button.addEventListener(event, e => this._auxUp(e));
-          }
+        // Short click always sends the same P2/P1 command. A 1.5 s hold
+        // toggles only the software pillar lock and never operates P4.
+        button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
+        button.addEventListener("pointermove", e => this._auxMove(e));
+        for (const event of ["pointerup","pointercancel"]) {
+          button.addEventListener(event, e => this._auxUp(e));
         }
         button.addEventListener("click", e => {
-          // Pointer taps are handled on pointerup; consume their synthetic click.
-          // Keyboard activation (detail === 0) remains supported.
-          if (e.detail !== 0 && this._suppressAuxClick) {
+          if (this._suppressAuxClick) {
             this._suppressAuxClick = false;
             e.preventDefault();
             return;
           }
-          if (this._auxHoldFired) {
-            this._auxHoldFired = false;
-            this._suppressAuxClick = false;
-            e.preventDefault();
-            return;
-          }
-          if (e.detail === 0) this._suppressAuxClick = false;
+          this._auxHoldFired = false;
           const status = this._state(this._entity("status")) || "";
           this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
         });
