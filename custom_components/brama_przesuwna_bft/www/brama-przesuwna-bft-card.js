@@ -125,7 +125,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       if (!this._mainPointerStart || this._mainPointerMoved) return;
       this._mainHoldFired = true;
       this._toggleSwitch(lockEntity);
-    }, 1500);
+    }, 2000);
   }
   _mainMove(event) {
     if (!this._mainPointerStart || this._mainPointerMoved) return;
@@ -166,7 +166,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       if (!this._auxPointerStart || this._auxPointerMoved) return;
       this._auxHoldFired = true;
       this._toggleSwitch(lockEntity);
-    }, 1500);
+    }, 2000);
   }
   _auxMove(event) {
     if (!this._auxPointerStart || this._auxPointerMoved) return;
