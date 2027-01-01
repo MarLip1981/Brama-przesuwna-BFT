@@ -12,6 +12,7 @@ const ROLES = {
   gate_button_event: { label: "Ostatnie naciśnięcie przycisku bramy", domains: ["sensor"], test: /ostatnie nacisniecie przycisku bramy|zdarzenie przycisku bramy/i },
   wicket_button_event: { label: "Ostatnie naciśnięcie przycisku częściowego otwarcia", domains: ["sensor"], test: /ostatnie nacisniecie przycisku furtki|zdarzenie przycisku furtki/i },
   pillar_button_event: { label: "Ostatnie naciśnięcie przycisku słupka", domains: ["sensor"], test: /ostatnie nacisniecie przycisku slupka|zdarzenie przycisku slupka/i },
+  pillar_button_input: { label: "Fizyczny przycisk słupka", domains: ["binary_sensor"], test: /przycisk furtki na slupku|przycisk slupka/i },
   entrance_lighting: { label: "Oświetlenie wjazdu — przekaźnik 4", domains: ["switch", "light"], test: /oswietlenie|przekaznik 4|relay 4|rele 4/i },
 };
 const MODE_ENTITY = "binary_sensor.brama_przesuwna_bft_tryb_furtki";
@@ -39,6 +40,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._pillarLockState = null;
     this._pendingPillarLockFlash = null;
     this._pillarEventState = null;
+    this._pillarInputState = null;
     this._pendingPillarPressFlash = null;
   }
   setConfig(config) {
@@ -67,8 +69,17 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       this._pendingPillarLockFlash = lockState;
     }
     this._pillarLockState = lockState === "on" || lockState === "off" ? lockState : null;
+    const pillarInputState = this._state(this._entity("pillar_button_input"));
+    if (this._pillarInputState === "off" && pillarInputState === "on") {
+      this._pendingPillarPressFlash = lockState === "on" ? "blocked" :
+        lockState === "off" ? "accepted" : null;
+    }
+    if (pillarInputState === "on" || pillarInputState === "off") {
+      this._pillarInputState = pillarInputState;
+    }
     const pillarEvent = this._state(this._entity("pillar_button_event"));
-    if (this._pillarEventState !== null && pillarEvent && pillarEvent !== this._pillarEventState &&
+    if (!this._entity("pillar_button_input") &&
+        this._pillarEventState !== null && pillarEvent && pillarEvent !== this._pillarEventState &&
         !["unknown", "unavailable"].includes(pillarEvent)) {
       this._pendingPillarPressFlash = /zablokowan/i.test(pillarEvent) ? "blocked" :
         /impuls furtki/i.test(pillarEvent) ? "accepted" : null;
@@ -106,6 +117,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
          return (id.startsWith("switch.") || id.startsWith("light.")) && /oswietlenie|relay 4|rele 4|przekaznik 4/i.test(
            normalize([id, state?.attributes?.friendly_name].join(" ")));
        }) :
+       role === "pillar_button_input" ?
+         Object.keys(this._hass?.states || {}).find(id => {
+           const state = this._hass.states[id];
+           return id.startsWith("binary_sensor.") && ROLES[role].test.test(
+             normalize([id, state?.attributes?.friendly_name].join(" ")));
+         }) :
        role === "gate_button_event" || role === "wicket_button_event" || role === "pillar_button_event" ?
          Object.keys(this._hass?.states || {}).find(id => {
            const state = this._hass.states[id];
@@ -676,7 +693,7 @@ class BramaPrzesuwnaBFTCardEditor extends HTMLElement {
       </style>
       <p class="hint">${this._loading?"Wykrywanie sterownika i encji…":esc(this._deviceName)}</p>
       <div class="field"><button class="detect" ${this._loading?"disabled":""}>Wykryj sterownik ponownie</button></div>
-      ${Object.entries(ROLES).filter(([role]) => !["gate_button_event","wicket_button_event","pillar_button_event"].includes(role)).map(([role,meta])=>`
+      ${Object.entries(ROLES).filter(([role]) => !["gate_button_event","wicket_button_event","pillar_button_event","pillar_button_input"].includes(role)).map(([role,meta])=>`
         <div class="field"><label>${meta.label}</label><select data-role="${role}">
           <option value="">— wybierz encję —</option>${options(role)}
         </select></div>`).join("")}
