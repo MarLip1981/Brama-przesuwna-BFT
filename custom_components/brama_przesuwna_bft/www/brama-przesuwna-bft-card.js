@@ -38,6 +38,8 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     this._auxPointerMoved = false;
     this._pillarLockState = null;
     this._pendingPillarLockFlash = null;
+    this._pillarEventState = null;
+    this._pendingPillarPressFlash = null;
   }
   setConfig(config) {
     this._config = {
@@ -65,6 +67,15 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       this._pendingPillarLockFlash = lockState;
     }
     this._pillarLockState = lockState === "on" || lockState === "off" ? lockState : null;
+    const pillarEvent = this._state(this._entity("pillar_button_event"));
+    if (this._pillarEventState !== null && pillarEvent && pillarEvent !== this._pillarEventState &&
+        !["unknown", "unavailable"].includes(pillarEvent)) {
+      this._pendingPillarPressFlash = /zablokowan/i.test(pillarEvent) ? "blocked" :
+        /impuls furtki/i.test(pillarEvent) ? "accepted" : null;
+    }
+    if (pillarEvent && !["unknown", "unavailable"].includes(pillarEvent)) {
+      this._pillarEventState = pillarEvent;
+    }
     this._render();
   }
   get hass() { return this._hass; }
@@ -229,6 +240,14 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       }
     }
   }
+  _applyPillarPressFlash(pillarDot) {
+    if (!pillarDot || !this._pendingPillarPressFlash) return;
+    pillarDot.classList.remove("pillar-press-accepted", "pillar-press-blocked");
+    void pillarDot.getBoundingClientRect();
+    pillarDot.classList.add(this._pendingPillarPressFlash === "blocked"
+      ? "pillar-press-blocked" : "pillar-press-accepted");
+    this._pendingPillarPressFlash = null;
+  }
   _moreInfo(id) {
     if (id) this.dispatchEvent(new CustomEvent("hass-more-info", {
       detail: { entityId: id }, bubbles: true, composed: true
@@ -357,6 +376,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
             ? "pillar-lock-flash-fast" : "pillar-lock-flash-slow");
           this._pendingPillarLockFlash = null;
         }
+        this._applyPillarPressFlash(pillarDot);
       }
       const existingControls = this.shadowRoot.querySelector(".controls");
       if (controlsMarkup) {
@@ -400,8 +420,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
         @keyframes beaconBlink{0%,49.999%{opacity:0}50%,100%{opacity:1}}
         .pillar-lock-flash-fast{animation:pillarLockFlashFast 300ms linear 3}
         .pillar-lock-flash-slow{animation:pillarLockFlashSlow 1s linear 3}
+        .pillar-press-accepted{animation:pillarPressAccepted 300ms ease-in-out 3}
+        .pillar-press-blocked{animation:pillarPressBlocked 300ms ease-in-out 3}
         @keyframes pillarLockFlashFast{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
         @keyframes pillarLockFlashSlow{0%,49.999%{opacity:1}50%,99.999%{opacity:.12}100%{opacity:1}}
+        @keyframes pillarPressAccepted{0%,100%{fill:#42c878;filter:drop-shadow(0 0 1px #42c878)}50%{fill:#baffd2;filter:drop-shadow(0 0 7px #42c878)}}
+        @keyframes pillarPressBlocked{0%,100%{fill:#ed4545;filter:drop-shadow(0 0 1px #ed4545)}50%{fill:#ffd0d0;filter:drop-shadow(0 0 7px #ed4545)}}
         .actions{display:grid;grid-template-columns:${auxiliaryMode === "none" ? "1fr" : "1fr 1fr"};gap:8px;margin-top:8px}
         button{touch-action:pan-y;-webkit-user-select:none;user-select:none;min-height:48px;border:0;border-radius:16px;padding:14px;background:var(--secondary-background-color);color:var(--primary-text-color);font:inherit;font-weight:600;cursor:pointer}
         button.main{color:#429ee8}
@@ -475,6 +499,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     head.addEventListener("click", () => { if (this._holdFired) { this._holdFired = false; return; } this._moreInfo(this._entity("status")); });
     head.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this._moreInfo(this._entity("status")); } });
     this._bindActionButtons(pedestrianEnabled);
+    this._applyPillarPressFlash(this.shadowRoot.querySelector(".pillar-lock-dot"));
     this.shadowRoot.querySelector(".pillar-lock")?.addEventListener("click", () => this._toggleSwitch(this._entity("pillar_button_lock")));
     this.shadowRoot.querySelector(".manual-lock-toggle")?.addEventListener("click", () => this._toggleSwitch(this._entity("manual_lock")));
     this.shadowRoot.querySelector(".lighting")?.addEventListener("click", () => this._toggleLighting(this._entity("entrance_lighting")));
