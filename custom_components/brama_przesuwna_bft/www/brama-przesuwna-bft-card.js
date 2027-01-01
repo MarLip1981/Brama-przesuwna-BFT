@@ -219,7 +219,7 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
     if (pedestrianEnabled) {
       const button = this.shadowRoot.querySelector(".pedestrian");
       if (button) {
-        // Short click always sends the same P2/P1 command. A 1.5 s hold
+        // Short click always sends the same P2/P1 command. A 2 s hold
         // toggles only the software pillar lock and never operates P4.
         button.addEventListener("pointerdown", e => { if (e.isPrimary !== false && e.button === 0) this._auxDown(e); });
         button.addEventListener("pointermove", e => this._auxMove(e));
