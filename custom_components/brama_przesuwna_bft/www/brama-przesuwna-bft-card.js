@@ -195,11 +195,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
       main.addEventListener("pointermove", e => this._mainMove(e));
       for (const event of ["pointerup","pointercancel"]) main.addEventListener(event, e => this._mainUp(e));
       main.addEventListener("click", e => {
-        if (this._suppressMainClick) {
+        if (e.detail !== 0 && this._suppressMainClick) {
           this._suppressMainClick = false;
           e.preventDefault();
           return;
         }
+        this._suppressMainClick = false;
         this._mainHoldFired = false;
         this._press(this._entity("main_button"));
       });
@@ -215,11 +216,12 @@ class BramaPrzesuwnaBFTCard extends HTMLElement {
           button.addEventListener(event, e => this._auxUp(e));
         }
         button.addEventListener("click", e => {
-          if (this._suppressAuxClick) {
+          if (e.detail !== 0 && this._suppressAuxClick) {
             this._suppressAuxClick = false;
             e.preventDefault();
             return;
           }
+          this._suppressAuxClick = false;
           this._auxHoldFired = false;
           const status = this._state(this._entity("status")) || "";
           this._press(status === "Otwarta" ? this._entity("main_button") : this._entity("pedestrian_button"));
